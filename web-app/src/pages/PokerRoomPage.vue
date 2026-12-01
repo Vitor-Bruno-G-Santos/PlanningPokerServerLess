@@ -188,7 +188,7 @@ function handleConfirmAddTask() {
       <div class="stage-header-stack">
         <!-- Alerta caso o Host desconecte temporariamente -->
         <div
-          v-if="!hostOnline && !isHost"
+          v-if="!hostOnline && !isHost && !roomNotFound && roomState"
           class="room-banner warning"
         >
           <span>
@@ -211,7 +211,7 @@ function handleConfirmAddTask() {
           <span class="modal-tag danger">Sala indisponível</span>
           <h2 class="modal-title">Sala #{{ roomId }} não encontrada</h2>
           <p class="modal-desc">
-            Esta sala ainda não foi criada ou já foi encerrada pelo facilitador. Verifique o código informado ou crie uma nova sala no Lobby.
+            Esta sala ainda não foi criada ou já foi encerrada pelo organizador. Verifique o código informado ou crie uma nova sala no Lobby.
           </p>
           <div class="room-state-actions">
             <button
@@ -229,7 +229,7 @@ function handleConfirmAddTask() {
           v-else-if="!roomState && !hostOnline && !isHost"
           class="room-state-card"
         >
-          <span class="modal-tag primary">Aguardando facilitador</span>
+          <span class="modal-tag primary">Aguardando organizador</span>
           <h2 class="modal-title">O Host está offline no momento</h2>
           <p class="modal-desc">
             A sala <strong>#{{ roomId }}</strong> será sincronizada automaticamente assim que o Host reconectar.

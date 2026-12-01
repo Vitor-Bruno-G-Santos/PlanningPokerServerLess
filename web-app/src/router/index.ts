@@ -11,9 +11,17 @@ export const router = createRouter({
       component: LobbyPage,
     },
     {
-      path: '/room/:roomId',
+      path: '/room/:roomId([a-zA-Z0-9_-]+)',
       name: 'room',
       component: PokerRoomPage,
+    },
+    {
+      path: '/room',
+      redirect: { name: 'lobby' },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: { name: 'lobby' },
     },
   ],
 });
