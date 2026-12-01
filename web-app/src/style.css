@@ -11,29 +11,30 @@
   --secondary: #8AA8CC;
   --secondary-soft: rgba(138, 168, 204, 0.18);
   --secondary-strong: #6A8FB8;
-  --text-primary: #1B253B;
-  --text-secondary: #5A6B82;
-  --text-muted: #7B8CA3;
-  --border-card: #CAD4E0;
-  --border-dashed: #B8C5D6;
+  --text-primary: #111827;
+  --text-secondary: #3F4E66;
+  --text-muted: #5C6D85;
+  --border-card: #B8C4D4;
+  --border-dashed: #9EB0C7;
   --card-bg: #FFFFFF;
-  --card-active-border: #8AA8CC;
+  --card-active-border: #1B253B;
   --btn-primary-bg: #1B253B;
   --btn-primary-text: #FFFFFF;
   --btn-secondary-bg: #8AA8CC;
   --btn-secondary-text: #1B253B;
   --danger: #C93B3B;
   --danger-soft: rgba(201, 59, 59, 0.12);
-  --danger-border: rgba(201, 59, 59, 0.35);
+  --danger-border: rgba(201, 59, 59, 0.45);
   --warning: #B86E14;
-  --warning-soft: rgba(184, 110, 20, 0.12);
-  --warning-border: rgba(184, 110, 20, 0.38);
-  --success: #248A52;
-  --success-soft: rgba(36, 138, 82, 0.14);
-  --dot-color: rgba(27, 37, 59, 0.09);
-  --shadow-card: 0 8px 24px -6px rgba(27, 37, 59, 0.06), 0 2px 6px -1px rgba(27, 37, 59, 0.04);
-  --shadow-hand: 0 -10px 32px -6px rgba(27, 37, 59, 0.14);
-  --shadow-modal: 0 24px 48px -12px rgba(15, 18, 22, 0.28);
+  --warning-soft: rgba(184, 110, 20, 0.14);
+  --warning-border: rgba(184, 110, 20, 0.45);
+  --success: #1D7A46;
+  --success-soft: rgba(29, 122, 70, 0.14);
+  --dot-color: rgba(27, 37, 59, 0.08);
+  --shadow-card: 0 4px 12px -2px rgba(27, 37, 59, 0.08), 0 1px 3px rgba(27, 37, 59, 0.06);
+  --shadow-hand: 0 -6px 20px -4px rgba(27, 37, 59, 0.16);
+  --shadow-modal: 0 16px 40px -12px rgba(15, 18, 22, 0.28);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --font-display: 'Chakra Petch', sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
@@ -45,7 +46,7 @@
 
   --radius-sm: 4px;
   --radius-md: 8px;
-  --radius-lg: 16px;
+  --radius-lg: 12px;
 
   --space-xs: 4px;
   --space-S: 8px;
@@ -56,49 +57,57 @@
 }
 
 [data-theme="dark"] {
-  --bg-app: #0F1216;
-  --surface-card: #181D24;
-  --surface-subtle: #13171D;
-  --surface-input: #12161C;
-  --surface-overlay: rgba(8, 10, 14, 0.76);
-  --color-primary: #C5D5EA;
-  --secondary: #8AA8CC;
-  --secondary-soft: rgba(138, 168, 204, 0.14);
-  --secondary-strong: #9FB9D8;
+  --bg-app: #0B0E13;
+  --surface-card: #161C26;
+  --surface-subtle: #11161F;
+  --surface-input: #0D1118;
+  --surface-overlay: rgba(6, 8, 12, 0.78);
+  --color-primary: #D4E2F4;
+  --secondary: #93B4DC;
+  --secondary-soft: rgba(147, 180, 220, 0.18);
+  --secondary-strong: #ACC7E8;
   --text-primary: #FFFFFF;
-  --text-secondary: #9FB0C7;
-  --text-muted: #68778D;
-  --border-card: #263040;
-  --border-dashed: #2A3546;
-  --card-bg: #181D24;
+  --text-secondary: #B8C7DC;
+  --text-muted: #8698B2;
+  --border-card: #2D394C;
+  --border-dashed: #38465C;
+  --card-bg: #161C26;
   --card-active-border: #C5D5EA;
-  --btn-primary-bg: #C5D5EA;
-  --btn-primary-text: #0F1216;
-  --btn-secondary-bg: #8AA8CC;
-  --btn-secondary-text: #0F1216;
-  --danger: #E66A6A;
-  --danger-soft: rgba(230, 106, 106, 0.14);
-  --danger-border: rgba(230, 106, 106, 0.38);
-  --warning: #E5A54B;
-  --warning-soft: rgba(229, 165, 75, 0.14);
-  --warning-border: rgba(229, 165, 75, 0.4);
-  --success: #45B877;
-  --success-soft: rgba(69, 184, 119, 0.15);
-  --dot-color: rgba(197, 213, 234, 0.08);
-  --shadow-card: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
-  --shadow-hand: 0 -12px 36px -4px rgba(0, 0, 0, 0.65);
-  --shadow-modal: 0 24px 56px -10px rgba(0, 0, 0, 0.75);
+  --btn-primary-bg: #E6EEF8;
+  --btn-primary-text: #0B0E13;
+  --btn-secondary-bg: #93B4DC;
+  --btn-secondary-text: #0B0E13;
+  --danger: #F07575;
+  --danger-soft: rgba(240, 117, 117, 0.16);
+  --danger-border: rgba(240, 117, 117, 0.45);
+  --warning: #EBB054;
+  --warning-soft: rgba(235, 176, 84, 0.16);
+  --warning-border: rgba(235, 176, 84, 0.45);
+  --success: #4EC983;
+  --success-soft: rgba(78, 201, 131, 0.16);
+  --dot-color: rgba(197, 213, 234, 0.06);
+  --shadow-card: 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  --shadow-hand: 0 -8px 24px -4px rgba(0, 0, 0, 0.55);
+  --shadow-modal: 0 20px 48px -12px rgba(0, 0, 0, 0.72);
 }
 
 @layer base {
   body {
     background-color: var(--bg-app);
-    background-image: radial-gradient(var(--dot-color) 1.25px, transparent 1.25px);
-    background-size: 18px 18px;
+    background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+    background-size: 20px 20px;
     color: var(--text-primary);
     font-family: var(--font-body);
     font-size: var(--font-size-body);
     -webkit-font-smoothing: antialiased;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
   }
 }
 

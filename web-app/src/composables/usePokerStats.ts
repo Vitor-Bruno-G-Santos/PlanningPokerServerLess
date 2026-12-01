@@ -13,10 +13,12 @@ export interface PokerStats {
   totalActivePlayers: number;
   totalVoted: number;
   participationPercent: number;
+  hasNumericVotes: boolean;
   average: number | null;
   formattedAverage: string;
   roundedAverage: string;
   exactAverage: string;
+  modeVote: VoteValue | null;
   median: number | null;
   minVote: number | null;
   maxVote: number | null;
@@ -64,10 +66,12 @@ export function usePokerStats(roomState: Ref<RoomState | null>) {
         totalActivePlayers,
         totalVoted,
         participationPercent,
+        hasNumericVotes: false,
         average: null,
         formattedAverage: '—',
         roundedAverage: '—',
         exactAverage: '',
+        modeVote: null,
         median: null,
         minVote: null,
         maxVote: null,
@@ -136,7 +140,7 @@ export function usePokerStats(roomState: Ref<RoomState | null>) {
             ? Math.round((voters.length / revealedVoters.length) * 100)
             : 0,
         voters,
-        isMajority: voters.length === maxCount && entries.length > 1,
+        isMajority: voters.length === maxCount && maxCount > 0,
       }))
       .sort((a, b) => {
         const na = Number(a.value);
@@ -147,6 +151,17 @@ export function usePokerStats(roomState: Ref<RoomState | null>) {
         return String(a.value).localeCompare(String(b.value));
       });
 
+    let modeVote: VoteValue | null = null;
+    if (entries.length > 0) {
+      let bestCount = 0;
+      for (const [val, voters] of entries) {
+        if (voters.length > bestCount) {
+          bestCount = voters.length;
+          modeVote = val;
+        }
+      }
+    }
+
     const isConsensus =
       revealedVoters.length > 1 && distribution.length === 1;
     const consensusValue = isConsensus ? distribution[0].value : null;
@@ -155,10 +170,12 @@ export function usePokerStats(roomState: Ref<RoomState | null>) {
       totalActivePlayers,
       totalVoted,
       participationPercent,
+      hasNumericVotes: numericValues.length > 0,
       average,
       formattedAverage: average !== null ? average.toFixed(1).replace(/\.0$/, '') : '—',
       roundedAverage: rawAverage !== null ? String(Math.round(rawAverage)) : '—',
       exactAverage: rawAverage !== null ? rawAverage.toFixed(1) : '',
+      modeVote,
       median,
       minVote,
       maxVote,

@@ -17,8 +17,8 @@ interface ConnectionAttachment {
 
 export class PokerRoom extends DurableObject<Env> {
   /**
-   * Cache efemero em RAM do ultimo estado publico mascarado enviado pelo Host.
-   * Permite entrega imediata a novos jogadores que entram na sala.
+   * Cache em RAM do ultimo estado publico mascarado enviado pelo Host,
+   * espelhado em ctx.storage para sobreviver a hibernacao do Durable Object.
    */
   private lastPublicState: RoomState | null = null;
 
@@ -27,6 +27,8 @@ export class PokerRoom extends DurableObject<Env> {
    * Mantido em RAM e espelhado no storage local do Durable Object para sobreviver a hibernacao.
    */
   private hostToken: string | null = null;
+
+  private static readonly MAX_MESSAGE_BYTES = 256_000;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -39,6 +41,29 @@ export class PokerRoom extends DurableObject<Env> {
         JSON.stringify({ type: 'PONG' })
       )
     );
+  }
+
+  private async getLastPublicState(): Promise<RoomState | null> {
+    if (this.lastPublicState) {
+      return this.lastPublicState;
+    }
+    const stored = await this.ctx.storage.get<RoomState>('lastPublicState');
+    if (stored) {
+      this.lastPublicState = stored;
+    }
+    return this.lastPublicState;
+  }
+
+  private async hasRegisteredHost(): Promise<boolean> {
+    if (this.hostToken) {
+      return true;
+    }
+    const stored = await this.ctx.storage.get<string>('hostToken');
+    if (stored) {
+      this.hostToken = stored;
+      return true;
+    }
+    return false;
   }
 
   private async getOrInitHostToken(candidateToken: string | null): Promise<{
@@ -92,7 +117,11 @@ export class PokerRoom extends DurableObject<Env> {
     const url = new URL(request.url);
     const requestedRole = url.searchParams.get('role');
     const hostTokenParam = url.searchParams.get('hostToken');
-    const playerId = url.searchParams.get('playerId') || crypto.randomUUID();
+    const rawPlayerId = url.searchParams.get('playerId')?.trim() ?? '';
+    const playerId =
+      rawPlayerId.length > 0 && rawPlayerId.length <= 64
+        ? rawPlayerId
+        : crypto.randomUUID();
 
     let role: Role = 'player';
     let rejectedHostAttempt = false;
@@ -131,12 +160,24 @@ export class PokerRoom extends DurableObject<Env> {
       });
       // Notifica todos os jogadores que o Host conectou/reconectou (ex: apos F5 ou reabrir navegador)
       this.broadcast({ type: 'HOST_RECONNECTED' }, server);
-    } else if (this.lastPublicState) {
-      // Entrega imediatamente o snapshot em RAM para o novo jogador
-      this.sendToSocket(server, {
-        type: 'STATE_SYNC',
-        state: this.lastPublicState,
-      });
+    } else {
+      const cachedState = await this.getLastPublicState();
+      const hostSockets = this.ctx.getWebSockets('host');
+
+      if (cachedState) {
+        this.sendToSocket(server, {
+          type: 'STATE_SYNC',
+          state: cachedState,
+        });
+        if (hostSockets.length === 0) {
+          this.sendToSocket(server, { type: 'HOST_DISCONNECTED' });
+        }
+      } else if (hostSockets.length === 0) {
+        const registered = await this.hasRegisteredHost();
+        this.sendToSocket(server, {
+          type: registered ? 'HOST_DISCONNECTED' : 'ROOM_NOT_FOUND',
+        });
+      }
     }
 
     return new Response(null, {
@@ -150,6 +191,14 @@ export class PokerRoom extends DurableObject<Env> {
     message: string | ArrayBuffer
   ): Promise<void> {
     if (typeof message !== 'string') {
+      return;
+    }
+
+    if (message.length > PokerRoom.MAX_MESSAGE_BYTES) {
+      this.sendToSocket(ws, {
+        type: 'ERROR',
+        message: 'Mensagem excede o tamanho maximo permitido.',
+      });
       return;
     }
 
@@ -183,6 +232,7 @@ export class PokerRoom extends DurableObject<Env> {
       }
 
       this.lastPublicState = parsed.state;
+      await this.ctx.storage.put('lastPublicState', parsed.state);
       this.broadcast({
         type: 'STATE_SYNC',
         state: parsed.state,
@@ -217,6 +267,23 @@ export class PokerRoom extends DurableObject<Env> {
     }
 
     if (parsed.type === 'CLIENT_ACTION') {
+      if (!attachment?.playerId || !parsed.payload || typeof parsed.payload !== 'object') {
+        this.sendToSocket(ws, {
+          type: 'ERROR',
+          message: 'Acao de cliente invalida.',
+        });
+        return;
+      }
+
+      // Impede spoofing: um cliente so pode enviar acoes em nome do proprio playerId autenticado na conexao
+      if (parsed.payload.playerId !== attachment.playerId) {
+        this.sendToSocket(ws, {
+          type: 'ERROR',
+          message: 'Acesso negado: playerId nao corresponde a conexao autenticada.',
+        });
+        return;
+      }
+
       const hostSockets = this.ctx.getWebSockets('host');
       if (hostSockets.length === 0) {
         this.sendToSocket(ws, {
@@ -228,7 +295,10 @@ export class PokerRoom extends DurableObject<Env> {
 
       const forwardMsg: RelayToClientMessage = {
         type: 'CLIENT_ACTION',
-        payload: parsed.payload,
+        payload: {
+          ...parsed.payload,
+          playerId: attachment.playerId,
+        },
       };
 
       for (const hostWs of hostSockets) {

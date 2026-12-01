@@ -1,4 +1,4 @@
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import {
   DEFAULT_DECK,
   maskRoomState,
@@ -15,6 +15,7 @@ import {
   canTabClaimHost,
   claimHostTabLock,
   clearHostRoomState,
+  clearJoinedRoom,
   getOrCreateHostToken,
   getSavedPlayerName,
   getSavedSpectatorFlag,
@@ -90,6 +91,7 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
   const connectionStatus = ref<ConnectionStatus>('disconnected');
   const hostOnline = ref<boolean>(true);
   const roomClosed = ref<boolean>(false);
+  const roomNotFound = ref<boolean>(false);
   const lastError = ref<string | null>(null);
 
   let ws: WebSocket | null = null;
@@ -163,7 +165,7 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
       if (!Array.isArray(hydrated.tasks) || hydrated.tasks.length === 0) {
         const defaultTask: StoryTask = {
           id: crypto.randomUUID(),
-          title: hydrated.storyTitle || 'US-01: Definir estimativa da história',
+          title: hydrated.storyTitle || 'US-01: Definir estimativa da task',
           status: hydrated.revealed ? 'completed' : 'voting',
           finalEstimate: null,
         };
@@ -206,7 +208,7 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
 
     const firstTask: StoryTask = {
       id: crypto.randomUUID(),
-      title: 'US-01: Definir estimativa da história',
+      title: 'US-01: Definir estimativa da task',
       status: 'voting',
       finalEstimate: null,
     };
@@ -304,17 +306,6 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
     });
   }
 
-  watch(
-    hostRawState,
-    (newState) => {
-      if (isHost.value && newState) {
-        saveHostRoomState(normalizedRoomId, newState);
-        publicRoomState.value = maskRoomState(newState);
-      }
-    },
-    { deep: true }
-  );
-
   function applyClientActionOnHost(payload: ClientActionPayload): void {
     if (!isHost.value || !hostRawState.value) {
       return;
@@ -343,6 +334,9 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
       }
 
       case 'CAST_VOTE': {
+        if (state.revealed) {
+          return;
+        }
         const player = state.players[payload.playerId];
         if (!player || player.isSpectator) {
           return;
@@ -413,6 +407,7 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
     switch (msg.type) {
       case 'STATE_SYNC': {
         hostOnline.value = true;
+        roomNotFound.value = false;
         lastError.value = null;
         publicRoomState.value = msg.state;
 
@@ -497,6 +492,7 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
 
       case 'HOST_RECONNECTED': {
         hostOnline.value = true;
+        roomNotFound.value = false;
         lastError.value = null;
         const isAnon = Boolean(publicRoomState.value?.isAnonymous);
         if (!isHost.value && (isAnon || playerName.value)) {
@@ -533,6 +529,12 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
         clearHostRoomState(normalizedRoomId);
         saveOwnVote(normalizedRoomId, playerId, null);
         disconnect();
+        break;
+      }
+
+      case 'ROOM_NOT_FOUND': {
+        roomNotFound.value = true;
+        hostOnline.value = false;
         break;
       }
 
@@ -667,6 +669,7 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
 
   function castVote(vote: VoteValue | null): void {
     if (isSpectator.value) return;
+    if (publicRoomState.value?.revealed) return;
     const nextVote = myVote.value === vote ? null : vote;
     myVote.value = nextVote;
     saveOwnVote(normalizedRoomId, playerId, nextVote);
@@ -675,6 +678,18 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
       action: 'CAST_VOTE',
       playerId,
       vote: nextVote,
+    });
+  }
+
+  function updatePlayerName(newName: string): void {
+    const clean = newName.trim();
+    if (!clean || publicRoomState.value?.isAnonymous) return;
+    playerName.value = clean;
+    savePlayerName(clean);
+    dispatchPlayerAction({
+      action: 'UPDATE_NAME',
+      playerId,
+      name: clean,
     });
   }
 
@@ -695,7 +710,7 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
 
   function updateStoryTitle(newTitle: string): void {
     if (!isHost.value || !hostRawState.value) return;
-    const clean = newTitle.trim() || 'História sem título';
+    const clean = newTitle.trim() || 'Task sem título';
     hostRawState.value.storyTitle = clean;
 
     const activeTask = hostRawState.value.tasks.find(
@@ -868,14 +883,73 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
     syncAndBroadcastHostState();
   }
 
+  function updateTaskEstimate(taskId: string, estimate: string | null): void {
+    if (!isHost.value || !hostRawState.value) return;
+    const target = hostRawState.value.tasks.find((t) => t.id === taskId);
+    if (!target) return;
+    const clean = estimate?.trim() ?? '';
+    target.finalEstimate = clean.length > 0 ? clean.slice(0, 24) : null;
+    if (target.finalEstimate) {
+      target.status = 'completed';
+    }
+    syncAndBroadcastHostState();
+  }
+
+  function kickPlayer(targetPlayerId: string): void {
+    if (!isHost.value || !hostRawState.value) return;
+    if (targetPlayerId === hostRawState.value.hostId) return;
+    if (!hostRawState.value.players[targetPlayerId]) return;
+    cancelPlayerRemoval(targetPlayerId);
+    delete hostRawState.value.players[targetPlayerId];
+    syncAndBroadcastHostState();
+  }
+
+  function leaveRoom(): void {
+    isUnmounted = true;
+    clearAllPlayerDisconnectTimers();
+    if (isHost.value) {
+      releaseHostTabLock(normalizedRoomId);
+      disconnect();
+      return;
+    }
+
+    const sentLeave = sendRawMessage({
+      type: 'CLIENT_ACTION',
+      payload: {
+        action: 'LEAVE',
+        playerId,
+      },
+    });
+    clearJoinedRoom(normalizedRoomId);
+    saveOwnVote(normalizedRoomId, playerId, null);
+    myVote.value = null;
+
+    if (sentLeave) {
+      setTimeout(() => {
+        disconnect();
+      }, 80);
+    } else {
+      disconnect();
+    }
+  }
+
   function closeRoom(): void {
     if (!isHost.value) return;
-    sendRawMessage({ type: 'CLOSE_ROOM' });
+    const sent = sendRawMessage({ type: 'CLOSE_ROOM' });
     isUnmounted = true;
     roomClosed.value = true;
+    clearAllPlayerDisconnectTimers();
     clearHostRoomState(normalizedRoomId);
     saveOwnVote(normalizedRoomId, playerId, null);
-    disconnect();
+
+    if (sent) {
+      // Aguarda um breve intervalo para o frame CLOSE_ROOM sair pela rede antes de encerrar o socket local
+      setTimeout(() => {
+        disconnect();
+      }, 200);
+    } else {
+      disconnect();
+    }
   }
 
   const currentPlayer = computed(() => {
@@ -924,12 +998,15 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
     connectionStatus,
     hostOnline,
     roomClosed,
+    roomNotFound,
     lastError,
     needsNamePrompt,
     connect,
     disconnect,
     joinRoom,
+    leaveRoom,
     castVote,
+    updatePlayerName,
     toggleSpectator,
     updateStoryTitle,
     updateDeck,
@@ -937,6 +1014,8 @@ export function usePokerRoom(options: UsePokerRoomOptions) {
     selectTask,
     editTask,
     removeTask,
+    updateTaskEstimate,
+    kickPlayer,
     revealVotes,
     startNewRound,
     closeRoom,

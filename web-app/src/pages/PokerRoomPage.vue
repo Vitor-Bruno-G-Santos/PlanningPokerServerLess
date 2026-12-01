@@ -13,6 +13,7 @@ import CardDeckDock from '@/components/organisms/CardDeckDock.vue';
 import TaskListPanel from '@/components/organisms/TaskListPanel.vue';
 import JoinRoomModal from '@/components/organisms/JoinRoomModal.vue';
 import DeckManagerPanel from '@/components/organisms/DeckManagerPanel.vue';
+import BaseModal from '@/components/atoms/BaseModal.vue';
 import type { VoteValue } from '@shared/types';
 
 const route = useRoute();
@@ -40,10 +41,12 @@ const {
   connectionStatus,
   hostOnline,
   roomClosed,
+  roomNotFound,
   lastError,
   needsNamePrompt,
   connect,
   joinRoom,
+  leaveRoom,
   castVote,
   toggleSpectator,
   updateDeck,
@@ -51,6 +54,8 @@ const {
   selectTask,
   editTask,
   removeTask,
+  updateTaskEstimate,
+  kickPlayer,
   revealVotes,
   startNewRound,
   closeRoom,
@@ -83,6 +88,16 @@ watch(roomClosed, (closed) => {
 
 const { playersList, activePlayers, stats } = usePokerStats(roomState);
 
+const activeTask = computed(() => {
+  const tasks = roomState.value?.tasks ?? [];
+  return tasks.find((t) => t.id === roomState.value?.activeTaskId) ?? null;
+});
+
+function handleUpdateEstimate(estimate: string) {
+  if (!activeTask.value) return;
+  updateTaskEstimate(activeTask.value.id, estimate);
+}
+
 const hasNextPendingTask = computed(() => {
   const tasks = roomState.value?.tasks ?? [];
   return tasks.some(
@@ -114,6 +129,7 @@ function handleModalSubmit(payload: { name: string; isSpectator: boolean }) {
 }
 
 function handleLeaveRoom() {
+  leaveRoom();
   router.push({ name: 'lobby' });
 }
 
@@ -141,6 +157,7 @@ function handleConfirmAddTask() {
     <template #navbar>
       <TopNavbar
         :room-id="roomId"
+        :session-name="roomState?.sessionName"
         :player-name="playerName"
         :is-host="isHost"
         :is-spectator="isSpectator"
@@ -149,7 +166,7 @@ function handleConfirmAddTask() {
         @toggle-spectator="toggleSpectator"
         @manage-decks="isDeckManagerOpen = true"
         @leave-room="handleLeaveRoom"
-        @close-room="handleCloseRoom"
+        @request-close-room="isCloseRoomModalOpen = true"
       />
     </template>
 
@@ -186,7 +203,50 @@ function handleConfirmAddTask() {
           {{ lastError }}
         </div>
 
+        <!-- Estado explícito: Sala não encontrada ou já encerrada -->
+        <section
+          v-if="roomNotFound && !roomState"
+          class="room-state-card"
+        >
+          <span class="modal-tag danger">Sala indisponível</span>
+          <h2 class="modal-title">Sala #{{ roomId }} não encontrada</h2>
+          <p class="modal-desc">
+            Esta sala ainda não foi criada ou já foi encerrada pelo facilitador. Verifique o código informado ou crie uma nova sala no Lobby.
+          </p>
+          <div class="room-state-actions">
+            <button
+              type="button"
+              class="btn-ds btn-primary"
+              @click="handleLeaveRoom"
+            >
+              Voltar ao Lobby
+            </button>
+          </div>
+        </section>
+
+        <!-- Estado explícito: Host offline antes do primeiro snapshot -->
+        <section
+          v-else-if="!roomState && !hostOnline && !isHost"
+          class="room-state-card"
+        >
+          <span class="modal-tag primary">Aguardando facilitador</span>
+          <h2 class="modal-title">O Host está offline no momento</h2>
+          <p class="modal-desc">
+            A sala <strong>#{{ roomId }}</strong> será sincronizada automaticamente assim que o Host reconectar.
+          </p>
+          <div class="room-state-actions">
+            <button
+              type="button"
+              class="btn-ds btn-outline"
+              @click="handleLeaveRoom"
+            >
+              Voltar ao Lobby
+            </button>
+          </div>
+        </section>
+
         <StoryHeader
+          v-else
           :story-title="roomState?.storyTitle ?? 'Carregando sala...'"
           :is-host="isHost"
           :revealed="roomState?.revealed ?? false"
@@ -207,14 +267,19 @@ function handleConfirmAddTask() {
 
     <template #results>
       <ResultsPanel
+        v-if="roomState"
         :stats="stats"
         :revealed="roomState?.revealed ?? false"
         :is-anonymous="roomState?.isAnonymous ?? false"
+        :is-host="isHost"
+        :final-estimate="activeTask?.finalEstimate ?? null"
+        @update-estimate="handleUpdateEstimate"
       />
     </template>
 
     <template #table>
       <PokerTable
+        v-if="roomState"
         :players="playersList"
         :current-player-id="playerId"
         :revealed="roomState?.revealed ?? false"
@@ -223,11 +288,13 @@ function handleConfirmAddTask() {
         :total-voted="stats.totalVoted"
         :total-active-players="stats.totalActivePlayers"
         :has-next-pending-task="hasNextPendingTask"
+        @kick-player="kickPlayer"
       />
     </template>
 
     <template #dock>
       <CardDeckDock
+        v-if="roomState"
         :selected-vote="myVote"
         :deck="roomState?.deck ?? [...DEFAULT_DECK]"
         :is-host="isHost"
@@ -257,108 +324,87 @@ function handleConfirmAddTask() {
       />
 
       <!-- Modal de Confirmação: Encerrar Sala (Host) -->
-      <div
-        v-if="isCloseRoomModalOpen"
-        class="modal-backdrop open"
-        @click.self="isCloseRoomModalOpen = false"
+      <BaseModal
+        :open="isCloseRoomModalOpen"
+        tag="Ação irreversível"
+        title="Encerrar esta sala?"
+        variant="danger"
+        title-id="page-close-modal-title"
+        @close="isCloseRoomModalOpen = false"
       >
-        <div
-          class="modal-dialog danger-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="page-close-modal-title"
-        >
-          <span class="modal-tag danger">AÇÃO IRREVERSÍVEL</span>
-          <h3
-            id="page-close-modal-title"
-            class="modal-title"
+        <p>
+          Ao encerrar a sala <strong>#{{ roomId }}</strong>, a sessão será finalizada imediatamente e todos os participantes conectados serão desconectados.
+        </p>
+        <template #actions>
+          <button
+            type="button"
+            class="btn-ds btn-outline"
+            @click="isCloseRoomModalOpen = false"
           >
-            TEM CERTEZA QUE DESEJA ENCERRAR A SALA?
-          </h3>
-          <p class="modal-desc">
-            Ao encerrar a sala <strong>#{{ roomId }}</strong>, a sessão será finalizada imediatamente e todos os participantes conectados serão desconectados.
-          </p>
-          <div class="modal-actions">
-            <button
-              type="button"
-              class="btn-ds btn-outline"
-              @click="isCloseRoomModalOpen = false"
-            >
-              CANCELAR
-            </button>
-            <button
-              type="button"
-              class="btn-ds btn-danger-solid"
-              @click="confirmCloseRoom"
-            >
-              SIM, ENCERRAR SALA
-            </button>
-          </div>
-        </div>
-      </div>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn-ds btn-danger-solid"
+            @click="confirmCloseRoom"
+          >
+            Encerrar sala
+          </button>
+        </template>
+      </BaseModal>
 
       <!-- Modal: Adicionar Task (Host) -->
-      <div
-        v-if="isAddTaskModalOpen"
-        class="modal-backdrop open"
-        @click.self="isAddTaskModalOpen = false"
+      <BaseModal
+        :open="isAddTaskModalOpen"
+        tag="Nova task"
+        title="Adicionar task para votação"
+        title-id="page-add-task-modal-title"
+        @close="isAddTaskModalOpen = false"
       >
-        <div
-          class="modal-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="page-add-task-modal-title"
+        <p class="modal-desc-mb">
+          Insira o nome ou código da task para a equipe estimar nesta rodada
+        </p>
+        <form
+          id="page-add-task-form"
+          class="modal-form"
+          @submit.prevent="handleConfirmAddTask"
         >
-          <span class="modal-tag primary">NOVA HISTÓRIA</span>
-          <h3
-            id="page-add-task-modal-title"
-            class="modal-title"
+          <div class="field-group">
+            <label
+              for="page-add-task-input"
+              class="field-label"
+            >
+              Título da task
+            </label>
+            <input
+              id="page-add-task-input"
+              v-model="newTaskDraft"
+              type="text"
+              class="field-input"
+              placeholder="Ex: US-106: Autenticação de dois fatores (2FA)"
+              maxlength="140"
+              autofocus
+            />
+          </div>
+        </form>
+        <template #actions>
+          <button
+            type="button"
+            class="btn-ds btn-outline"
+            @click="isAddTaskModalOpen = false"
           >
-            ADICIONAR TASK PARA VOTAÇÃO
-          </h3>
-          <p class="modal-desc">
-            Insira o nome ou código da história para a equipe estimar nesta rodada.
-          </p>
-          <form
-            class="modal-form"
-            @submit.prevent="handleConfirmAddTask"
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            form="page-add-task-form"
+            class="btn-ds btn-primary"
+            :disabled="!newTaskDraft.trim()"
           >
-            <div class="field-group">
-              <label
-                for="page-add-task-input"
-                class="field-label"
-              >
-                TÍTULO DA TASK
-              </label>
-              <input
-                id="page-add-task-input"
-                v-model="newTaskDraft"
-                type="text"
-                class="field-input"
-                placeholder="Ex: US-106: Autenticação de dois fatores (2FA)"
-                maxlength="140"
-                autofocus
-              />
-            </div>
-            <div class="modal-actions">
-              <button
-                type="button"
-                class="btn-ds btn-outline"
-                @click="isAddTaskModalOpen = false"
-              >
-                CANCELAR
-              </button>
-              <button
-                type="submit"
-                class="btn-ds btn-primary"
-                :disabled="!newTaskDraft.trim()"
-              >
-                ADICIONAR E VOTAR
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
+            Adicionar e votar
+          </button>
+        </template>
+      </BaseModal>
     </template>
   </GameRoomTemplate>
 </template>
@@ -366,7 +412,7 @@ function handleConfirmAddTask() {
 <style scoped>
 .stage-header-stack {
   width: 100%;
-  max-width: 880px;
+  max-width: 960px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -394,6 +440,31 @@ function handleConfirmAddTask() {
   color: var(--danger);
 }
 
+.room-state-card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  padding: var(--space-L);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+  margin-top: 24px;
+}
+
+.room-state-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+
+.modal-desc-mb {
+  margin-bottom: 12px;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -408,9 +479,9 @@ function handleConfirmAddTask() {
 
 .modal-dialog {
   width: 100%;
-  max-width: 460px;
+  max-width: 440px;
   background: var(--surface-card);
-  border: 2px solid var(--border-card);
+  border: 1px solid var(--border-card);
   border-radius: var(--radius-lg);
   padding: var(--space-L);
   box-shadow: var(--shadow-modal);
@@ -425,39 +496,32 @@ function handleConfirmAddTask() {
 
 .modal-tag {
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
-  border-radius: var(--radius-sm);
   width: fit-content;
 }
 
 .modal-tag.danger {
-  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .modal-tag.primary {
-  background: var(--secondary-soft);
   color: var(--secondary);
 }
 
 .modal-title {
   font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--text-primary);
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .modal-desc {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
   line-height: 1.5;
 }
@@ -465,7 +529,7 @@ function handleConfirmAddTask() {
 .modal-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .field-group {
@@ -475,21 +539,20 @@ function handleConfirmAddTask() {
 }
 
 .field-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text-secondary);
-  text-transform: uppercase;
 }
 
 .field-input {
-  background: var(--surface-subtle);
+  background: var(--surface-input);
   border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
-  padding: 10px 12px;
-  font-size: 13px;
+  padding: 8px 12px;
+  font-size: 14px;
   color: var(--text-primary);
   font-family: var(--font-body);
+  transition: border-color 0.15s ease;
 }
 
 .field-input:focus {
@@ -501,32 +564,30 @@ function handleConfirmAddTask() {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--border-dashed);
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-card);
 }
 
 .btn-ds {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
   border-radius: var(--radius-md);
-  padding: 9px 14px;
+  padding: 8px 14px;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
   border: 1px solid transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  gap: 8px;
   white-space: nowrap;
   user-select: none;
 }
 
 .btn-ds:active {
-  transform: translateY(1px);
+  transform: scale(0.99);
 }
 
 .btn-primary {

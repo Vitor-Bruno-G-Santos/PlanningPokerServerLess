@@ -95,6 +95,7 @@ export interface Player {
 
 export interface RoomState {
   roomId: string;
+  sessionName?: string;
   storyTitle: string;
   activeTaskId: string | null;
   tasks: StoryTask[];
@@ -183,6 +184,9 @@ export type RelayToClientMessage =
     }
   | {
       type: 'ROOM_CLOSED';
+    }
+  | {
+      type: 'ROOM_NOT_FOUND';
     }
   | {
       type: 'PONG';

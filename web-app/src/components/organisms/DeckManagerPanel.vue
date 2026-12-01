@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import {
   DECK_PRESETS,
   DEFAULT_DECK,
@@ -14,6 +14,7 @@ import {
 } from '@/utils/storage';
 import BaseButton from '@/components/atoms/BaseButton.vue';
 import BaseInput from '@/components/atoms/BaseInput.vue';
+import CardValueGlyph from '@/components/atoms/CardValueGlyph.vue';
 
 export type DeckModalMode = 'create' | 'manage';
 
@@ -45,17 +46,37 @@ const deckCardsRaw = ref(DEFAULT_DECK.join(', '));
 const singleCardInput = ref('');
 const formError = ref('');
 
+function handleEscKey(event: KeyboardEvent) {
+  if (event.key === 'Escape' && props.open) {
+    emit('close');
+  }
+}
+
 watch(
   () => [props.open, props.mode],
   ([isOpen]) => {
+    if (typeof window !== 'undefined') {
+      if (isOpen) {
+        window.addEventListener('keydown', handleEscKey);
+      } else {
+        window.removeEventListener('keydown', handleEscKey);
+      }
+    }
     if (isOpen) {
       customDecks.value = loadCustomDecks();
       editingDeck.value = null;
       creatingInsideManage.value = false;
       resetForm();
     }
-  }
+  },
+  { immediate: true }
 );
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleEscKey);
+  }
+});
 
 const isShowingForm = computed(
   () =>
@@ -108,13 +129,13 @@ function removeCardFromPreview(card: VoteValue) {
 function handleSaveDeck() {
   const cleanName = deckName.value.trim();
   if (!cleanName) {
-    formError.value = 'Dê um nome para o seu baralho (ex: Sprint Backend).';
+    formError.value = 'Dê um nome para o seu baralho (ex: Sprint Backend)';
     return;
   }
 
   const cards = parsedCardsPreview.value;
   if (cards.length === 0) {
-    formError.value = 'Adicione pelo menos uma carta ao baralho.';
+    formError.value = 'Adicione pelo menos uma carta ao baralho';
     return;
   }
 
@@ -199,68 +220,72 @@ function resetForm() {
       @click.self="emit('close')"
     >
       <section
-        class="w-full max-w-xl rounded-2xl p-6 flex flex-col gap-5 my-auto"
+        class="w-full max-w-xl rounded-xl p-6 flex flex-col gap-5 my-auto"
         style="
           background-color: var(--surface-card);
-          border: 2px solid var(--border-card);
+          border: 1px solid var(--border-card);
           color: var(--text-primary);
           box-shadow: var(--shadow-modal);
         "
       >
         <!-- Header do Modal -->
         <div
-          class="flex items-start justify-between gap-3 border-b border-dashed pb-4"
-          style="border-color: var(--border-dashed);"
+          class="flex items-start justify-between gap-4 border-b pb-4"
+          style="border-color: var(--border-card);"
         >
           <div class="flex flex-col gap-1">
             <span
-              class="text-[11px] font-semibold uppercase tracking-widest"
+              class="text-xs font-medium"
               style="font-family: var(--font-mono); color: var(--secondary);"
             >
               <template v-if="mode === 'create' || creatingInsideManage">
-                NOVO BARALHO PERSONALIZADO
+                Novo baralho personalizado
               </template>
               <template v-else-if="editingDeck">
-                EDITAR BARALHO SALVO
+                Editar baralho salvo
               </template>
               <template v-else>
-                SISTEMA DE VOTO // BIBLIOTECA DE BARALHOS
+                Biblioteca de baralhos
               </template>
             </span>
             <h2
-              class="text-xl font-bold uppercase tracking-wide"
+              class="text-xl font-semibold"
               style="font-family: var(--font-display);"
             >
               <template v-if="mode === 'create' || creatingInsideManage">
-                CRIAR BARALHO
+                Criar baralho
               </template>
               <template v-else-if="editingDeck">
-                EDITANDO "{{ editingDeck.name }}"
+                Editando "{{ editingDeck.name }}"
               </template>
               <template v-else>
-                GERENCIAR E ESCOLHER BARALHOS
+                Gerenciar baralhos
               </template>
             </h2>
             <p class="text-xs" style="color: var(--text-secondary);">
               <template v-if="mode === 'create' || creatingInsideManage">
-                Dê um nome e defina as cartas. Ele ficará salvo no seu navegador e já será aplicado.
+                Dê um nome e defina as cartas para salvar no navegador
               </template>
               <template v-else-if="editingDeck">
-                Altere o nome ou as cartas deste baralho salvo.
+                Altere o nome ou as cartas deste baralho salvo
               </template>
               <template v-else>
-                Escolha qual baralho usar na sala, crie novos ou edite seus baralhos personalizados.
+                Escolha o baralho da sala, crie novos ou edite seus baralhos personalizados
               </template>
             </p>
           </div>
 
           <BaseButton
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
+            aria-label="Fechar modal"
             @click="emit('close')"
           >
-            ✕
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </BaseButton>
         </div>
 
@@ -273,19 +298,19 @@ function resetForm() {
           <BaseInput
             id="custom-deck-name"
             v-model="deckName"
-            label="Nome do Baralho"
-            placeholder="Ex: Fibonacci Curto, Estimativa Horas, T-Shirt Squad..."
+            label="Nome do baralho"
+            placeholder="Ex: Fibonacci Curto, Estimativa Horas"
             :error="formError"
           />
 
           <div class="flex flex-col gap-1.5">
             <span
-              class="text-[11px] font-semibold uppercase tracking-wider"
+              class="text-xs font-medium"
               style="color: var(--text-secondary);"
             >
               Basear em um modelo (opcional)
             </span>
-            <div class="flex flex-wrap gap-1.5">
+            <div class="flex flex-wrap gap-2">
               <BaseButton
                 v-for="preset in DECK_PRESETS"
                 :key="preset.id"
@@ -302,14 +327,14 @@ function resetForm() {
           <!-- Preview visual de cartas + adicionar carta individual -->
           <div class="flex flex-col gap-2">
             <span
-              class="text-[11px] font-semibold uppercase tracking-wider"
+              class="text-xs font-medium tabular-nums"
               style="color: var(--text-secondary);"
             >
-              Cartas ({{ parsedCardsPreview.length }} — clique no × para remover)
+              Cartas ({{ parsedCardsPreview.length }})
             </span>
 
             <div
-              class="flex flex-wrap items-center gap-1.5 p-3 rounded-lg min-h-[52px]"
+              class="flex flex-wrap items-center gap-2 p-3 rounded-lg min-h-[52px]"
               style="
                 background-color: var(--surface-subtle);
                 border: 1px solid var(--border-card);
@@ -318,20 +343,20 @@ function resetForm() {
               <span
                 v-for="card in parsedCardsPreview"
                 :key="card"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold"
+                class="inline-flex items-center gap-1.5 px-2 py-1 rounded text-xs font-medium tabular-nums"
                 style="
                   font-family: var(--font-mono);
                   background-color: var(--surface-card);
-                  border: 1px solid var(--secondary);
+                  border: 1px solid var(--border-card);
                   color: var(--text-primary);
                 "
               >
-                {{ card }}
+                <CardValueGlyph :value="card" :icon-size="14" />
                 <button
                   v-if="parsedCardsPreview.length > 1"
                   type="button"
                   class="hover:text-rose-500 cursor-pointer leading-none"
-                  style="color: var(--secondary);"
+                  style="color: var(--text-muted);"
                   title="Remover carta"
                   @click="removeCardFromPreview(card)"
                 >
@@ -339,13 +364,13 @@ function resetForm() {
                 </button>
               </span>
 
-              <div class="inline-flex items-center gap-1.5 ml-1">
+              <div class="inline-flex items-center gap-2 ml-1">
                 <input
                   v-model="singleCardInput"
                   type="text"
                   maxlength="8"
-                  placeholder="+ carta"
-                  class="w-20 rounded px-2 py-1 text-xs focus:outline-none"
+                  placeholder="Nova carta"
+                  class="w-24 rounded-md px-2 py-1 text-xs focus:outline-none"
                   style="
                     background-color: var(--surface-input);
                     border: 1px solid var(--border-card);
@@ -359,17 +384,17 @@ function resetForm() {
                   size="sm"
                   @click="addSingleCard"
                 >
-                  Add
+                  Adicionar
                 </BaseButton>
               </div>
             </div>
           </div>
 
           <!-- Edicao direta por virgula -->
-          <div class="flex flex-col gap-1">
+          <div class="flex flex-col gap-1.5">
             <label
               for="custom-deck-raw-input"
-              class="text-[11px] font-semibold uppercase tracking-wider"
+              class="text-xs font-medium"
               style="color: var(--text-secondary);"
             >
               Ou digite as cartas separadas por vírgula
@@ -378,13 +403,13 @@ function resetForm() {
               id="custom-deck-raw-input"
               v-model="deckCardsRaw"
               type="text"
-              class="w-full rounded-lg px-3.5 py-2 text-xs font-mono focus:outline-none"
+              class="w-full rounded-lg px-3 py-2 text-xs font-mono focus:outline-none"
               style="
                 background-color: var(--surface-input);
                 border: 1px solid var(--border-card);
                 color: var(--text-primary);
               "
-              placeholder="0, 1, 2, 3, 5, 8, 13, ?, ☕"
+              placeholder="0, 1, 2, 3, 5, 8, 13, ?"
             />
           </div>
 
@@ -396,7 +421,7 @@ function resetForm() {
               size="md"
               @click="cancelEditInManage"
             >
-              Voltar para Lista
+              Voltar
             </BaseButton>
             <BaseButton
               v-else
@@ -408,7 +433,7 @@ function resetForm() {
               Cancelar
             </BaseButton>
             <BaseButton type="submit" variant="primary" size="md">
-              {{ editingDeck ? 'Salvar e Aplicar' : 'Salvar Baralho' }}
+              {{ editingDeck ? 'Salvar e aplicar' : 'Salvar baralho' }}
             </BaseButton>
           </div>
         </form>
@@ -416,80 +441,80 @@ function resetForm() {
         <!-- MODO 2: GERENCIAR E ESCOLHER BARALHOS -->
         <div v-else class="flex flex-col gap-4 max-h-[68vh] overflow-y-auto pr-1">
           <!-- Cabeçalho de Baralhos Personalizados + Botão Criar -->
-          <div class="flex flex-col gap-2.5">
+          <div class="flex flex-col gap-3">
             <div class="flex items-center justify-between gap-2">
               <span
-                class="text-xs font-bold uppercase tracking-wider"
-                style="font-family: var(--font-mono); color: var(--text-secondary);"
+                class="text-xs font-medium tabular-nums"
+                style="color: var(--text-secondary);"
               >
-                MEUS BARALHOS PERSONALIZADOS ({{ customDecks.length }})
+                Meus baralhos ({{ customDecks.length }})
               </span>
               <BaseButton
                 type="button"
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 @click="startCreateFromManage()"
               >
-                + Criar Baralho
+                + Criar baralho
               </BaseButton>
             </div>
 
             <div
               v-if="customDecks.length === 0"
-              class="rounded-xl border border-dashed p-5 flex flex-col items-center justify-center text-center gap-1.5"
+              class="rounded-lg border border-dashed p-4 flex flex-col items-center justify-center text-center gap-1"
               style="
                 border-color: var(--border-dashed);
                 background-color: var(--surface-subtle);
               "
             >
-              <span class="text-xs font-semibold">
-                Nenhum baralho personalizado salvo ainda
+              <span class="text-xs font-medium">
+                Nenhum baralho personalizado salvo
               </span>
-              <p class="text-[11px] max-w-xs" style="color: var(--text-secondary);">
-                Clique em "+ Criar Baralho" acima para montar um baralho com suas próprias cartas.
+              <p class="text-xs max-w-xs" style="color: var(--text-muted);">
+                Clique em "+ Criar baralho" para montar um conjunto próprio
               </p>
             </div>
 
             <div
               v-else
-              class="flex flex-col gap-2.5"
+              class="flex flex-col gap-2"
             >
               <div
                 v-for="deck in customDecks"
                 :key="deck.id"
-                class="rounded-xl p-3.5 flex flex-col gap-2.5"
+                class="rounded-lg p-4 flex flex-col gap-3"
                 :style="{
                   backgroundColor: 'var(--surface-subtle)',
                   border: isDeckActive(deck.id, deck.cards)
-                    ? '2px solid var(--card-active-border)'
+                    ? '1.5px solid var(--card-active-border)'
                     : '1px solid var(--border-card)',
                 }"
               >
                 <div class="flex items-start justify-between gap-2 flex-wrap">
                   <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-sm font-bold truncate">
+                    <span class="text-sm font-semibold truncate">
                       {{ deck.name }}
                     </span>
                     <span
-                      class="text-[11px] shrink-0"
-                      style="font-family: var(--font-mono); color: var(--text-secondary);"
+                      class="text-xs shrink-0 tabular-nums"
+                      style="font-family: var(--font-mono); color: var(--text-muted);"
                     >
-                      ({{ deck.cards.length }} cartas)
+                      {{ deck.cards.length }} cartas
                     </span>
                   </div>
 
-                  <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="flex items-center gap-2 shrink-0">
                     <BaseButton
                       type="button"
                       :variant="isDeckActive(deck.id, deck.cards) ? 'primary' : 'outline'"
                       size="sm"
                       @click="handleUseDeck(deck)"
                     >
-                      {{ isDeckActive(deck.id, deck.cards) ? 'Em Uso' : 'Escolher' }}
+                      {{ isDeckActive(deck.id, deck.cards) ? 'Em uso' : 'Escolher' }}
                     </BaseButton>
                     <BaseButton
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       @click="startEditFromManage(deck)"
                     >
@@ -497,7 +522,7 @@ function resetForm() {
                     </BaseButton>
                     <BaseButton
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       @click="handleDeleteDeck(deck.id)"
                     >
@@ -506,18 +531,18 @@ function resetForm() {
                   </div>
                 </div>
 
-                <div class="flex flex-wrap gap-1">
+                <div class="flex flex-wrap gap-1.5">
                   <span
                     v-for="card in deck.cards"
                     :key="card"
-                    class="px-2 py-0.5 rounded text-[11px] font-mono"
+                    class="inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-mono tabular-nums"
                     style="
                       background-color: var(--surface-card);
                       border: 1px solid var(--border-card);
                       color: var(--text-secondary);
                     "
                   >
-                    {{ card }}
+                    <CardValueGlyph :value="card" :icon-size="13" />
                   </span>
                 </div>
               </div>
@@ -526,42 +551,42 @@ function resetForm() {
 
           <!-- Baralhos Padrão do Sistema -->
           <div
-            class="flex flex-col gap-2.5 pt-3 border-t border-dashed"
-            style="border-color: var(--border-dashed);"
+            class="flex flex-col gap-3 pt-4 border-t"
+            style="border-color: var(--border-card);"
           >
             <span
-              class="text-xs font-bold uppercase tracking-wider"
-              style="font-family: var(--font-mono); color: var(--text-secondary);"
+              class="text-xs font-medium tabular-nums"
+              style="color: var(--text-secondary);"
             >
-              BARALHOS PADRÃO DO SISTEMA ({{ DECK_PRESETS.length }})
+              Baralhos padrão ({{ DECK_PRESETS.length }})
             </span>
 
             <div class="flex flex-col gap-2">
               <div
                 v-for="preset in DECK_PRESETS"
                 :key="preset.id"
-                class="rounded-xl p-3.5 flex flex-col gap-2"
+                class="rounded-lg p-4 flex flex-col gap-3"
                 :style="{
                   backgroundColor: 'var(--surface-subtle)',
                   border: isDeckActive(preset.id, preset.cards)
-                    ? '2px solid var(--card-active-border)'
+                    ? '1.5px solid var(--card-active-border)'
                     : '1px solid var(--border-card)',
                 }"
               >
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                   <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-sm font-bold truncate">
+                    <span class="text-sm font-semibold truncate">
                       {{ preset.label.split(' (')[0] }}
                     </span>
                     <span
-                      class="text-[11px] shrink-0"
-                      style="font-family: var(--font-mono); color: var(--text-secondary);"
+                      class="text-xs shrink-0 tabular-nums"
+                      style="font-family: var(--font-mono); color: var(--text-muted);"
                     >
-                      ({{ preset.cards.length }} cartas)
+                      {{ preset.cards.length }} cartas
                     </span>
                   </div>
 
-                  <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="flex items-center gap-2 shrink-0">
                     <BaseButton
                       type="button"
                       :variant="isDeckActive(preset.id, preset.cards) ? 'primary' : 'outline'"
@@ -574,11 +599,11 @@ function resetForm() {
                         })
                       "
                     >
-                      {{ isDeckActive(preset.id, preset.cards) ? 'Em Uso' : 'Escolher' }}
+                      {{ isDeckActive(preset.id, preset.cards) ? 'Em uso' : 'Escolher' }}
                     </BaseButton>
                     <BaseButton
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       @click="
                         startCreateFromManage(
@@ -587,30 +612,30 @@ function resetForm() {
                         )
                       "
                     >
-                      Editar Cópia
+                      Duplicar
                     </BaseButton>
                   </div>
                 </div>
 
-                <div class="flex flex-wrap gap-1">
+                <div class="flex flex-wrap gap-1.5">
                   <span
                     v-for="card in preset.cards"
                     :key="card"
-                    class="px-2 py-0.5 rounded text-[11px] font-mono"
+                    class="inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-mono tabular-nums"
                     style="
                       background-color: var(--surface-card);
                       border: 1px solid var(--border-card);
                       color: var(--text-secondary);
                     "
                   >
-                    {{ card }}
+                    <CardValueGlyph :value="card" :icon-size="13" />
                   </span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="flex items-center justify-end pt-1">
+          <div class="flex items-center justify-end pt-2">
             <BaseButton
               type="button"
               variant="outline"

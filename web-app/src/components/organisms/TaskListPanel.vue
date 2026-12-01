@@ -24,6 +24,34 @@ const emit = defineEmits<{
 const newTaskTitle = ref('');
 const editingTaskId = ref<string | null>(null);
 const editingDraft = ref('');
+const summaryCopied = ref(false);
+
+function formatEstimateLabel(estimate: string): string {
+  // Estimativas numericas automaticas seguem o formato "5 (4.7)"
+  if (/^\d+(\.\d+)?\s*\(\d+(\.\d+)?\)$/.test(estimate)) {
+    return `Média ${estimate}`;
+  }
+  return `Est. ${estimate}`;
+}
+
+async function copySessionSummary() {
+  if (props.tasks.length === 0) return;
+  const lines = props.tasks.map((t, idx) => {
+    const parsed = parseTaskDisplay(t, idx);
+    const est = t.finalEstimate ? ` -> ${t.finalEstimate}` : ' -> Pendente';
+    return `- [${parsed.code}] ${parsed.cleanTitle}${est}`;
+  });
+  const text = `Resumo Planning Poker\n${lines.join('\n')}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    summaryCopied.value = true;
+    setTimeout(() => {
+      summaryCopied.value = false;
+    }, 1800);
+  } catch {
+    // Fallback silencioso se clipboard API nao estiver disponivel
+  }
+}
 
 function parseTaskDisplay(task: StoryTask, index: number): {
   code: string;
@@ -88,26 +116,64 @@ function saveEditing(task: StoryTask) {
   >
     <div class="sidebar-header">
       <div class="sidebar-title-group">
-        <span class="sidebar-tag">SPRINT // BACKLOG</span>
         <h2 class="sidebar-heading">
-          TASKS DA SALA ({{ tasks.length }})
+          Tasks da sala
+          <span class="sidebar-count">{{ tasks.length }}</span>
         </h2>
       </div>
 
-      <button
-        type="button"
-        class="collapse-btn"
-        title="Recolher / Expandir menu de tasks"
-        aria-label="Recolher ou expandir lista de tasks"
-        @click="emit('toggleCollapse')"
-      >
+      <div class="sidebar-header-actions">
+        <button
+          v-if="!collapsed && tasks.length > 0"
+          type="button"
+          class="collapse-btn"
+          :title="summaryCopied ? 'Resumo copiado!' : 'Copiar resumo das estimativas'"
+          :aria-label="summaryCopied ? 'Resumo copiado' : 'Copiar resumo das estimativas'"
+          @click="copySessionSummary"
+        >
+          <svg
+            v-if="summaryCopied"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <svg
+            v-else
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="collapse-btn"
+          title="Recolher ou expandir lista de tasks"
+          aria-label="Recolher ou expandir lista de tasks"
+          @click="emit('toggleCollapse')"
+        >
         <svg
           width="16"
           height="16"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          stroke-width="2.2"
+          stroke-width="1.75"
           stroke-linecap="round"
           stroke-linejoin="round"
         >
@@ -121,13 +187,14 @@ function saveEditing(task: StoryTask) {
           />
         </svg>
       </button>
+      </div>
     </div>
 
     <div
       class="collapsed-vertical-label"
       @click="emit('toggleCollapse')"
     >
-      TASKS DA SPRINT ({{ tasks.length }})
+      Tasks ({{ tasks.length }})
     </div>
 
     <div class="sidebar-body">
@@ -135,7 +202,7 @@ function saveEditing(task: StoryTask) {
         v-if="tasks.length === 0"
         class="empty-tasks-box"
       >
-        Nenhuma task cadastrada na sala.
+        Nenhuma task cadastrada na sala
       </div>
 
       <div
@@ -150,38 +217,40 @@ function saveEditing(task: StoryTask) {
         @click="handleSelectTask(task)"
       >
         <div class="task-item-top">
-          <div class="task-badge-row">
-            <span class="task-id-pill">
+          <div class="task-meta-row">
+            <span class="task-code">
               {{ parseTaskDisplay(task, index).code }}
             </span>
 
             <span
               v-if="task.id === activeTaskId && task.status !== 'completed'"
-              class="task-status-pill voting"
+              class="task-status voting"
             >
-              EM VOTAÇÃO
+              <span class="status-dot" />
+              Em votação
             </span>
             <span
               v-else-if="task.finalEstimate"
-              class="task-status-pill done"
+              class="task-status done"
             >
-              MÉDIA: {{ task.finalEstimate }}
+              {{ formatEstimateLabel(task.finalEstimate) }}
             </span>
             <span
               v-else-if="task.id === activeTaskId"
-              class="task-status-pill voting"
+              class="task-status voting"
             >
-              EM VOTAÇÃO
+              <span class="status-dot" />
+              Em votação
             </span>
             <span
               v-else
-              class="task-status-pill pending"
+              class="task-status pending"
             >
-              PENDENTE
+              Pendente
             </span>
           </div>
 
-          <!-- Ações exclusivas do Host: Ícone de Lápis (Editar) e Ícone de Lixeira (Excluir) -->
+          <!-- Ações exclusivas do Host -->
           <div
             v-if="isHost"
             class="task-item-actions"
@@ -199,7 +268,7 @@ function saveEditing(task: StoryTask) {
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="2"
+                stroke-width="1.75"
                 stroke-linecap="round"
                 stroke-linejoin="round"
               >
@@ -221,7 +290,7 @@ function saveEditing(task: StoryTask) {
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="2"
+                stroke-width="1.75"
                 stroke-linecap="round"
                 stroke-linejoin="round"
               >
@@ -252,27 +321,27 @@ function saveEditing(task: StoryTask) {
             @keydown.enter="saveEditing(task)"
             @keydown.esc="cancelEditing"
           />
-          <div class="flex gap-1.5 justify-end">
+          <div class="flex gap-2 justify-end">
             <button
               type="button"
               class="btn-ds btn-outline btn-sm"
               @click.stop="cancelEditing"
             >
-              CANCELAR
+              Cancelar
             </button>
             <button
               type="button"
               class="btn-ds btn-primary btn-sm"
               @click.stop="saveEditing(task)"
             >
-              SALVAR
+              Salvar
             </button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Rodapé da Sidebar: Adicionar task para o Host, ou aviso somente leitura para o Player -->
+    <!-- Rodapé da Sidebar -->
     <form
       v-if="isHost"
       class="sidebar-footer"
@@ -283,13 +352,13 @@ function saveEditing(task: StoryTask) {
         type="text"
         class="new-task-input"
         maxlength="120"
-        placeholder="Nova task (ex: US-107...)"
+        placeholder="Nova task (ex: US-107)"
       />
       <button
         type="submit"
         class="btn-ds btn-outline btn-sm"
       >
-        + ADD
+        + Add
       </button>
     </form>
 
@@ -324,13 +393,13 @@ function saveEditing(task: StoryTask) {
 }
 
 .sidebar-header {
-  padding: 16px 16px 14px;
-  border-bottom: 1px dashed var(--border-dashed);
+  padding: 16px;
+  border-bottom: 1px solid var(--border-card);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 61px;
+  min-height: 60px;
 }
 
 .tasks-sidebar.collapsed .sidebar-header {
@@ -357,14 +426,12 @@ function saveEditing(task: StoryTask) {
   text-orientation: mixed;
   transform: rotate(180deg);
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text-secondary);
-  text-transform: uppercase;
   margin: 24px auto 0;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   cursor: pointer;
 }
 
@@ -372,22 +439,30 @@ function saveEditing(task: StoryTask) {
   display: inline-flex;
 }
 
-.sidebar-tag {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
 .sidebar-heading {
   font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   white-space: nowrap;
+}
+
+.sidebar-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.sidebar-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .collapse-btn {
@@ -396,24 +471,25 @@ function saveEditing(task: StoryTask) {
   border-radius: var(--radius-md);
   border: 1px solid var(--border-card);
   background: var(--surface-subtle);
-  color: var(--text-primary);
+  color: var(--text-secondary);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 .collapse-btn:hover {
   border-color: var(--secondary);
   background: var(--secondary-soft);
+  color: var(--text-primary);
 }
 
 .sidebar-body {
-  padding: 14px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow-y: auto;
   overflow-x: hidden;
   flex: 1;
@@ -440,8 +516,7 @@ function saveEditing(task: StoryTask) {
 }
 
 .empty-tasks-box {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
   text-align: center;
   padding: 20px 12px;
@@ -451,13 +526,13 @@ function saveEditing(task: StoryTask) {
 
 .task-item {
   background: var(--surface-subtle);
-  border: 1px solid var(--border-card);
+  border: 1.5px solid var(--border-card);
   border-radius: var(--radius-md);
-  padding: 11px 12px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .task-item.clickable {
@@ -471,7 +546,6 @@ function saveEditing(task: StoryTask) {
 .task-item.active {
   background: var(--surface-card);
   border: 2px solid var(--card-active-border);
-  box-shadow: 0 0 0 3px var(--secondary-soft);
 }
 
 .task-item-top {
@@ -481,49 +555,56 @@ function saveEditing(task: StoryTask) {
   gap: 8px;
 }
 
-.task-badge-row {
+.task-meta-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   flex-wrap: wrap;
 }
 
-.task-id-pill {
+.task-code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   background: var(--secondary-soft);
-  border: 1px solid var(--secondary);
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: var(--radius-sm);
 }
 
-.task-status-pill {
+.task-status {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  padding: 1px 6px;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
   border-radius: var(--radius-sm);
-  letter-spacing: 0.04em;
 }
 
-.task-status-pill.voting {
+.task-status .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.task-status.voting {
   background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
 }
 
-.task-status-pill.done {
+.task-status.done {
   background: var(--success-soft);
   color: var(--success);
 }
 
-.task-status-pill.pending {
-  background: transparent;
-  color: var(--text-muted);
-  border: 1px dashed var(--border-dashed);
+.task-status.pending {
+  color: var(--text-secondary);
 }
 
 .task-item-actions {
@@ -534,8 +615,8 @@ function saveEditing(task: StoryTask) {
 }
 
 .icon-action-btn {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
@@ -544,7 +625,7 @@ function saveEditing(task: StoryTask) {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .icon-action-btn:hover {
@@ -560,10 +641,10 @@ function saveEditing(task: StoryTask) {
 }
 
 .task-item-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);
-  line-height: 1.38;
+  line-height: 1.4;
   word-break: break-word;
 }
 
@@ -574,8 +655,8 @@ function saveEditing(task: StoryTask) {
 .task-edit-box {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 2px;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .task-edit-input {
@@ -591,16 +672,15 @@ function saveEditing(task: StoryTask) {
 }
 
 .sidebar-footer {
-  padding: 12px 14px;
-  border-top: 1px dashed var(--border-dashed);
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-card);
   display: flex;
   gap: 8px;
 }
 
 .sidebar-footer.readonly-note {
   justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
   text-align: center;
 }
@@ -611,30 +691,29 @@ function saveEditing(task: StoryTask) {
   background: var(--surface-input);
   border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
-  padding: 8px 10px;
+  padding: 8px 12px;
   font-family: var(--font-body);
   font-size: 12px;
   color: var(--text-primary);
   outline: none;
+  transition: border-color 0.15s ease;
 }
 .new-task-input:focus {
   border-color: var(--secondary);
 }
 
 .btn-ds {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
   border-radius: var(--radius-md);
-  padding: 6px 10px;
+  padding: 6px 12px;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   border: 1px solid transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 

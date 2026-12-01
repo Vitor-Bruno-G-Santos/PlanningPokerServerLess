@@ -40,7 +40,7 @@ function onInput(event: Event) {
     <label
       v-if="label"
       :for="id"
-      class="text-xs font-semibold uppercase tracking-wider"
+      class="text-xs font-medium"
       style="color: var(--text-secondary);"
     >
       {{ label }}<span
@@ -57,8 +57,8 @@ function onInput(event: Event) {
       :maxlength="maxlength"
       :disabled="disabled"
       :autofocus="autofocus"
-      class="ds-input w-full px-3.5 py-2.5 text-sm transition-all focus:outline-none disabled:opacity-50"
-      :class="[mono ? 'font-mono text-lg font-bold tracking-[0.22em] uppercase text-center' : '']"
+      class="ds-input w-full px-3 py-2 text-sm transition-[border-color,box-shadow] duration-150 focus:outline-none disabled:opacity-50"
+      :class="[mono ? 'font-mono text-base font-semibold tracking-[0.18em] uppercase text-center tabular-nums' : '']"
       @input="onInput"
       @keydown.enter="emit('enter')"
     />

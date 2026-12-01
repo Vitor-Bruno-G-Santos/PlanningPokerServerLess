@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Player } from '@shared/types';
+import CardValueGlyph from '@/components/atoms/CardValueGlyph.vue';
 
 interface Props {
   players: Player[];
@@ -20,6 +21,10 @@ const props = withDefaults(defineProps<Props>(), {
   hasNextPendingTask: false,
 });
 
+const emit = defineEmits<{
+  kickPlayer: [playerId: string];
+}>();
+
 /**
  * Regra de negócio: somente participantes ativos na votação aparecem na tela.
  * Quem estiver observando (isSpectator) NÃO aparece com nome nem ícone.
@@ -35,16 +40,16 @@ function getSlotTag(player: Player): {
 } | null {
   const isSelf = player.id === props.currentPlayerId;
   if (props.isAnonymous) {
-    return isSelf ? { label: 'VOCÊ', isSelf: true, isHostBadge: false } : null;
+    return isSelf ? { label: 'Você', isSelf: true, isHostBadge: false } : null;
   }
   if (isSelf && player.isHost) {
-    return { label: 'VOCÊ • HOST', isSelf: true, isHostBadge: false };
+    return { label: 'Você · Host', isSelf: true, isHostBadge: false };
   }
   if (isSelf) {
-    return { label: 'VOCÊ • PLAYER', isSelf: true, isHostBadge: false };
+    return { label: 'Você', isSelf: true, isHostBadge: false };
   }
   if (player.isHost) {
-    return { label: 'HOST', isSelf: false, isHostBadge: true };
+    return { label: 'Host', isSelf: false, isHostBadge: true };
   }
   return null;
 }
@@ -61,10 +66,10 @@ function getCardStateClass(player: Player): string {
   <section class="participants-section">
     <div class="participants-header">
       <span class="participants-title">
-        PARTICIPANTES VOTANDO ATIVOS ({{ activeVoters.length }})
+        Participantes votando ({{ activeVoters.length }})
       </span>
       <span class="participants-rule-note">
-        Espectadores permanecem ocultos da votação
+        Espectadores não aparecem na mesa
       </span>
     </div>
 
@@ -72,7 +77,7 @@ function getCardStateClass(player: Player): string {
       v-if="activeVoters.length === 0"
       class="empty-voters-box"
     >
-      Nenhum participante ativo na votação no momento. Desative o modo espectador no topo para votar.
+      Nenhum participante ativo na votação. Desative o modo espectador no topo para votar.
     </div>
 
     <div
@@ -97,21 +102,36 @@ function getCardStateClass(player: Player): string {
           {{ getSlotTag(voter)?.label }}
         </span>
 
+        <button
+          v-if="isHost && !voter.isHost && voter.id !== currentPlayerId"
+          type="button"
+          class="voter-kick-btn"
+          title="Remover participante da mesa"
+          aria-label="Remover participante da mesa"
+          @click="emit('kickPlayer', voter.id)"
+        >
+          ×
+        </button>
+
         <!-- Carta do Participante -->
         <div
           class="stage-poker-card"
           :class="getCardStateClass(voter)"
         >
           <template v-if="revealed && voter.hasVoted && voter.vote !== null">
-            <span class="card-corner tl">{{ voter.vote }}</span>
-            <span>{{ voter.vote }}</span>
-            <span class="card-corner br">{{ voter.vote }}</span>
+            <span class="card-corner tl">
+              <CardValueGlyph :value="voter.vote" :icon-size="10" />
+            </span>
+            <CardValueGlyph :value="voter.vote" :icon-size="22" />
+            <span class="card-corner br">
+              <CardValueGlyph :value="voter.vote" :icon-size="10" />
+            </span>
           </template>
           <template v-else-if="!revealed && voter.hasVoted">
             <span class="card-back-pattern">&lt;♠&gt;</span>
           </template>
           <template v-else>
-            <span>...</span>
+            <span>—</span>
           </template>
         </div>
 
@@ -131,11 +151,11 @@ function getCardStateClass(player: Player): string {
             :class="{ done: voter.hasVoted && voter.connected, disconnected: !voter.connected }"
           >
             <template v-if="!voter.connected">
-              {{ voter.hasVoted ? 'VOTOU (OFFLINE)' : 'RECONECTANDO...' }}
+              {{ voter.hasVoted ? 'Votou (offline)' : 'Reconectando' }}
             </template>
-            <template v-else-if="voter.hasVoted">VOTOU</template>
-            <template v-else-if="revealed">NÃO VOTOU</template>
-            <template v-else>PENSANDO...</template>
+            <template v-else-if="voter.hasVoted">Votou</template>
+            <template v-else-if="revealed">Não votou</template>
+            <template v-else>Pensando</template>
           </span>
         </div>
       </div>
@@ -146,11 +166,11 @@ function getCardStateClass(player: Player): string {
 <style scoped>
 .participants-section {
   width: 100%;
-  max-width: 880px;
+  max-width: 960px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
   flex-shrink: 0;
 }
 
@@ -163,34 +183,26 @@ function getCardStateClass(player: Player): string {
 }
 
 .participants-title {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
 .participants-rule-note {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-  background: var(--surface-card);
-  border: 1px dashed var(--border-dashed);
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .empty-voters-box {
   width: 100%;
-  padding: 28px 20px;
+  padding: 24px 20px;
   background: var(--surface-card);
   border: 1.5px dashed var(--border-dashed);
   border-radius: var(--radius-lg);
   text-align: center;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 14px;
+  color: var(--text-secondary);
 }
 
 .voters-grid {
@@ -202,17 +214,17 @@ function getCardStateClass(player: Player): string {
 }
 
 .voter-slot {
-  width: 122px;
+  width: 144px;
   background: var(--surface-card);
-  border: 1px solid var(--border-card);
+  border: 1.5px solid var(--border-card);
   border-radius: var(--radius-lg);
-  padding: 10px 10px 8px;
+  padding: 16px 12px 12px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  transition: transform 0.18s ease, border-color 0.18s ease;
+  gap: 10px;
+  transition: transform 0.16s ease, border-color 0.16s ease;
   position: relative;
 }
 
@@ -221,38 +233,68 @@ function getCardStateClass(player: Player): string {
 }
 
 .voter-slot.is-host-peer {
-  border: 1.5px solid var(--secondary);
+  border: 2px solid var(--secondary);
 }
 
 .voter-slot.is-disconnected {
-  opacity: 0.55;
+  opacity: 0.6;
   filter: grayscale(0.35);
   border-style: dashed;
 }
 
 .voter-you-tag {
   position: absolute;
-  top: -9px;
+  top: -10px;
   background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: var(--radius-sm);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .voter-you-tag.host-badge {
   background: var(--secondary);
-  color: #1B2A4A;
+  color: #0B0E13;
+}
+
+.voter-kick-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.voter-slot:hover .voter-kick-btn,
+.voter-slot.is-disconnected .voter-kick-btn,
+.voter-kick-btn:focus-visible {
+  opacity: 1;
+}
+
+.voter-kick-btn:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
 }
 
 .stage-poker-card {
-  width: 60px;
-  height: 82px;
+  width: 72px;
+  height: 100px;
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -261,8 +303,9 @@ function getCardStateClass(player: Player): string {
   position: relative;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 24px;
-  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.22s var(--ease-out), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
   user-select: none;
 }
 
@@ -271,7 +314,7 @@ function getCardStateClass(player: Player): string {
   border: 2px dashed var(--border-dashed);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .stage-poker-card.voted-hidden {
@@ -283,25 +326,22 @@ function getCardStateClass(player: Player): string {
 
 .stage-poker-card.voted-hidden .card-back-pattern {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  opacity: 0.9;
 }
 
 .stage-poker-card.revealed {
   background: var(--surface-card);
   color: var(--text-primary);
   border: 2px solid var(--card-active-border);
-  box-shadow: 0 4px 10px rgba(27, 42, 74, 0.08);
 }
 
 .card-corner {
   position: absolute;
   font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
   line-height: 1;
 }
 
@@ -320,7 +360,7 @@ function getCardStateClass(player: Player): string {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   width: 100%;
   text-align: center;
 }
@@ -333,7 +373,7 @@ function getCardStateClass(player: Player): string {
 }
 
 .voter-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
@@ -344,11 +384,9 @@ function getCardStateClass(player: Player): string {
 
 .voter-status {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .voter-status.done {
@@ -357,6 +395,5 @@ function getCardStateClass(player: Player): string {
 
 .voter-status.disconnected {
   color: var(--text-muted);
-  font-style: italic;
 }
 </style>

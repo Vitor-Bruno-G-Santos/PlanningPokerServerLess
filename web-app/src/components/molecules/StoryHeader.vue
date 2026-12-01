@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { Player, VoteValue } from '@shared/types';
+import BaseModal from '@/components/atoms/BaseModal.vue';
 
 interface Props {
   storyTitle: string;
@@ -78,7 +79,7 @@ function confirmForceReveal() {
     <div class="active-task-info">
       <div class="active-task-meta">
         <span class="active-task-tag">
-          TASK EM VOTAÇÃO{{ parsedTask.code ? ` // ${parsedTask.code}` : '' }}
+          {{ parsedTask.code ? parsedTask.code : 'Task em votação' }}
         </span>
         <span
           class="vote-counter-badge"
@@ -87,7 +88,7 @@ function confirmForceReveal() {
               totalActivePlayers > 0 && totalVoted === totalActivePlayers,
           }"
         >
-          {{ totalVoted }} DE {{ totalActivePlayers }} VOTARAM
+          {{ totalVoted }} de {{ totalActivePlayers }} votaram
         </span>
       </div>
 
@@ -105,12 +106,12 @@ function confirmForceReveal() {
           class="btn-ds btn-outline btn-xs"
           @click="emit('manageDecks')"
         >
-          GERENCIAR BARALHOS
+          Alterar baralho
         </button>
       </div>
     </div>
 
-    <!-- Ações do Host: REVELAR CARTAS ou VOTAR NOVAMENTE / PRÓXIMA TASK ou ENCERRAR SALA / ADICIONAR TASK -->
+    <!-- Ações do Host -->
     <div
       v-if="isHost"
       class="active-task-actions"
@@ -121,43 +122,50 @@ function confirmForceReveal() {
         class="btn-ds btn-primary btn-lg"
         @click="handleRevealClick"
       >
-        REVELAR CARTAS
+        Revelar cartas
       </button>
 
       <template v-else>
-        <!-- Última Task: Encerrar Sala ou Adicionar Task -->
+        <!-- Última Task -->
         <template v-if="isLastTask">
+          <button
+            type="button"
+            class="btn-ds btn-outline"
+            @click="emit('startNewRound', true)"
+          >
+            Votar novamente
+          </button>
           <button
             type="button"
             class="btn-ds btn-danger-outline"
             @click="emit('closeRoom')"
           >
-            ENCERRAR SALA
+            Encerrar sala
           </button>
           <button
             type="button"
             class="btn-ds btn-primary"
             @click="emit('addTask')"
           >
-            ADICIONAR TASK
+            Adicionar task
           </button>
         </template>
 
-        <!-- Tasks Anteriores: Votar Novamente ou Próxima Task -->
+        <!-- Tasks Anteriores -->
         <template v-else>
           <button
             type="button"
             class="btn-ds btn-outline"
             @click="emit('startNewRound', true)"
           >
-            VOTAR NOVAMENTE ESTA TASK
+            Votar novamente
           </button>
           <button
             type="button"
             class="btn-ds btn-primary"
             @click="emit('startNewRound', false)"
           >
-            PRÓXIMA TASK
+            Próxima task
           </button>
         </template>
       </template>
@@ -171,76 +179,65 @@ function confirmForceReveal() {
       <span class="player-round-status-tag">
         {{
           revealed
-            ? (isLastTask ? 'VOTAÇÃO CONCLUÍDA' : 'CARTAS REVELADAS')
-            : 'STATUS DA RODADA'
+            ? (isLastTask ? 'Votação concluída' : 'Cartas reveladas')
+            : 'Rodada em andamento'
         }}
       </span>
       <span class="player-round-status-main">
         {{
           revealed
-            ? (isLastTask ? 'TODAS AS TASKS VOTADAS • AGUARDANDO HOST' : 'AGUARDANDO PRÓXIMA TASK')
-            : 'AGUARDANDO HOST REVELAR'
+            ? (isLastTask ? 'Todas as tasks votadas' : 'Aguardando próxima task')
+            : 'Aguardando host revelar'
         }}
       </span>
     </div>
   </section>
 
   <!-- MODAL DE AVISO: REVELAR CARTAS SEM QUE TODOS TENHAM VOTADO -->
-  <div
-    v-if="isIncompleteModalOpen"
-    class="modal-backdrop open"
-    @click.self="isIncompleteModalOpen = false"
+  <BaseModal
+    :open="isIncompleteModalOpen"
+    tag="Votação em andamento"
+    title="Nem todos votaram ainda"
+    variant="warning"
+    title-id="warn-modal-title"
+    @close="isIncompleteModalOpen = false"
   >
-    <div
-      class="modal-dialog warning-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="warn-modal-title"
-    >
-      <span class="modal-tag warning">VOTAÇÃO EM ANDAMENTO</span>
-      <h3
-        id="warn-modal-title"
-        class="modal-title"
+    <p>
+      Apenas <strong>{{ totalVoted }} de {{ totalActivePlayers }} participantes</strong> escolheram uma carta.
+      <template v-if="!isAnonymous && pendingPlayerNames.length > 0">
+        <strong>{{ pendingPlayerNames.join(', ') }}</strong> ainda
+        {{ pendingPlayerNames.length === 1 ? 'não finalizou' : 'não finalizaram' }} o voto.
+      </template>
+      <br /><br />
+      Deseja revelar as cartas agora mesmo assim?
+    </p>
+    <template #actions>
+      <button
+        type="button"
+        class="btn-ds btn-outline"
+        @click="isIncompleteModalOpen = false"
       >
-        NEM TODOS VOTARAM AINDA
-      </h3>
-      <p class="modal-desc">
-        Apenas <strong>{{ totalVoted }} de {{ totalActivePlayers }} participantes</strong> escolheram uma carta.
-        <template v-if="!isAnonymous && pendingPlayerNames.length > 0">
-          <strong>{{ pendingPlayerNames.join(', ') }}</strong> ainda
-          {{ pendingPlayerNames.length === 1 ? 'não finalizou' : 'não finalizaram' }} o voto.
-        </template>
-        <br /><br />
-        Deseja realmente revelar as cartas antes que todos terminem a votação?
-      </p>
-      <div class="modal-actions">
-        <button
-          type="button"
-          class="btn-ds btn-outline"
-          @click="isIncompleteModalOpen = false"
-        >
-          AGUARDAR VOTOS
-        </button>
-        <button
-          type="button"
-          class="btn-ds btn-primary"
-          @click="confirmForceReveal"
-        >
-          SIM, REVELAR AGORA
-        </button>
-      </div>
-    </div>
-  </div>
+        Aguardar votos
+      </button>
+      <button
+        type="button"
+        class="btn-ds btn-primary"
+        @click="confirmForceReveal"
+      >
+        Revelar agora
+      </button>
+    </template>
+  </BaseModal>
 </template>
 
 <style scoped>
 .active-task-card {
   width: 100%;
-  max-width: 880px;
+  max-width: 960px;
   background: var(--surface-card);
   border: 2px solid var(--card-active-border);
   border-radius: var(--radius-lg);
-  padding: 12px 20px;
+  padding: 16px 24px;
   box-shadow: var(--shadow-card);
   display: flex;
   align-items: center;
@@ -253,7 +250,7 @@ function confirmForceReveal() {
 .active-task-info {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
   flex: 1;
 }
@@ -261,24 +258,23 @@ function confirmForceReveal() {
 .active-task-meta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .active-task-tag {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .vote-counter-badge {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 2px 8px;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
   border: 1px solid var(--border-card);
@@ -293,19 +289,19 @@ function confirmForceReveal() {
 
 .active-task-title {
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--text-primary);
-  line-height: 1.2;
-  letter-spacing: 0.01em;
+  line-height: 1.25;
   word-break: break-word;
 }
 
 .active-task-deck-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+  margin-top: 2px;
 }
 
 .active-task-desc {
@@ -314,14 +310,14 @@ function confirmForceReveal() {
 }
 
 .btn-xs {
-  padding: 4px 10px;
-  font-size: 11px;
+  padding: 4px 8px;
+  font-size: 12px;
 }
 
 .active-task-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -329,61 +325,55 @@ function confirmForceReveal() {
 
 .player-round-status {
   background: var(--surface-subtle);
-  border: 1px dashed var(--border-dashed);
+  border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
-  padding: 10px 14px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 3px;
+  gap: 2px;
   flex-shrink: 0;
   text-align: right;
 }
 
 .player-round-status-tag {
   font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--secondary);
 }
 
 .player-round-status-main {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-primary);
-  text-transform: uppercase;
 }
 
 .btn-ds {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
   border-radius: var(--radius-md);
-  padding: 9px 14px;
+  padding: 8px 14px;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
   border: 1px solid transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  gap: 8px;
   white-space: nowrap;
   user-select: none;
 }
 
 .btn-ds:active {
-  transform: translateY(1px);
+  transform: scale(0.99);
 }
 
 .btn-lg {
-  padding: 12px 22px;
-  font-size: 13px;
-  font-weight: 700;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .btn-primary {
@@ -433,9 +423,9 @@ function confirmForceReveal() {
 
 .modal-dialog {
   width: 100%;
-  max-width: 460px;
+  max-width: 440px;
   background: var(--surface-card);
-  border: 2px solid var(--border-card);
+  border: 1px solid var(--border-card);
   border-radius: var(--radius-lg);
   padding: var(--space-L);
   box-shadow: var(--shadow-modal);
@@ -450,34 +440,28 @@ function confirmForceReveal() {
 
 .modal-tag {
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
-  border-radius: var(--radius-sm);
   width: fit-content;
 }
 
 .modal-tag.warning {
-  background: var(--warning-soft);
   color: var(--warning);
 }
 
 .modal-title {
   font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--text-primary);
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .modal-desc {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
   line-height: 1.5;
 }
@@ -486,9 +470,9 @@ function confirmForceReveal() {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--border-dashed);
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-card);
 }
 
 @media (max-width: 900px) {

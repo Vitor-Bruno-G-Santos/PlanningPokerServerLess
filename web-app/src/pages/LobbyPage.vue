@@ -5,6 +5,7 @@ import LobbyTemplate from '@/components/templates/LobbyTemplate.vue';
 import AppLogo from '@/components/atoms/AppLogo.vue';
 import BaseButton from '@/components/atoms/BaseButton.vue';
 import BaseInput from '@/components/atoms/BaseInput.vue';
+import CardValueGlyph from '@/components/atoms/CardValueGlyph.vue';
 import DeckManagerPanel, {
   type DeckModalMode,
 } from '@/components/organisms/DeckManagerPanel.vue';
@@ -141,13 +142,13 @@ function handleCreateRoom() {
 
   createError.value =
     !isAnonymousRoom.value && !cleanName
-      ? 'Preenchimento obrigatório.'
+      ? 'Preenchimento obrigatório'
       : '';
   sessionNameError.value = !cleanSession
-    ? 'Preenchimento obrigatório.'
+    ? 'Preenchimento obrigatório'
     : '';
   tasksListError.value =
-    lines.length === 0 ? 'Preenchimento obrigatório.' : '';
+    lines.length === 0 ? 'Preenchimento obrigatório' : '';
 
   if (createError.value || sessionNameError.value || tasksListError.value) {
     return;
@@ -174,6 +175,7 @@ function handleCreateRoom() {
 
   const initialRoomState: RoomState = {
     roomId,
+    sessionName: cleanSession,
     storyTitle: firstTask.title,
     activeTaskId: firstTask.id,
     tasks,
@@ -225,7 +227,7 @@ function handleJoinRoom() {
   const cleanName = joinName.value.trim();
 
   if (!cleanCode) {
-    joinError.value = 'Digite o código da sala.';
+    joinError.value = 'Digite o código da sala';
     return;
   }
 
@@ -251,42 +253,36 @@ function handleJoinRoom() {
     <div class="w-full flex flex-col gap-8">
       <!-- Top Bar -->
       <header
-        class="w-full pb-6 flex flex-wrap items-center justify-between gap-4 border-b border-dashed"
-        style="border-color: var(--border-dashed);"
+        class="w-full pb-6 flex flex-wrap items-center justify-between gap-4 border-b"
+        style="border-color: var(--border-card);"
       >
         <div class="flex flex-wrap items-center gap-6">
           <AppLogo size="md" />
 
           <div
-            class="hidden sm:block w-px h-9"
+            class="hidden sm:block w-px h-8"
             style="background-color: var(--border-card);"
           />
 
-          <div class="flex items-center gap-2.5">
+          <div class="flex items-center gap-2">
             <h1
-              class="text-lg sm:text-2xl font-bold uppercase tracking-wide"
-              style="font-family: var(--font-display);"
+              class="text-base sm:text-lg font-medium"
+              style="color: var(--text-secondary);"
             >
-              LOBBY
-              <span
-                class="font-semibold"
-                style="color: var(--secondary);"
-              >
-                // CRIAR OU ENTRAR EM SALA
-              </span>
+              Criar ou entrar em sala
             </h1>
           </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2">
           <BaseButton
             type="button"
-            variant="primary"
-            size="md"
+            variant="outline"
+            size="sm"
             @click="toggleTheme"
           >
             <template v-if="theme === 'dark'">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="5"></circle>
                 <line x1="12" y1="1" x2="12" y2="3"></line>
                 <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -297,13 +293,13 @@ function handleJoinRoom() {
                 <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
                 <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
               </svg>
-              <span>VER LIGHT MODE</span>
+              <span>Modo claro</span>
             </template>
             <template v-else>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
               </svg>
-              <span>VER DARK MODE</span>
+              <span>Modo escuro</span>
             </template>
           </BaseButton>
         </div>
@@ -313,35 +309,35 @@ function handleJoinRoom() {
       <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <!-- Left Card (7 cols): Criar Sala como Host -->
         <section
-          class="lg:col-span-7 rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6"
+          class="lg:col-span-7 rounded-xl p-6 flex flex-col justify-between gap-6"
           style="
             background-color: var(--surface-card);
-            border: 2px solid var(--card-active-border);
+            border: 1px solid var(--border-card);
             box-shadow: var(--shadow-card);
           "
         >
           <div class="flex flex-col gap-5">
             <div
-              class="pb-4 border-b border-dashed flex flex-col gap-1"
-              style="border-color: var(--border-dashed);"
+              class="pb-4 border-b flex flex-col gap-1"
+              style="border-color: var(--border-card);"
             >
               <span
-                class="text-[11px] font-semibold uppercase tracking-widest"
+                class="text-xs font-medium"
                 style="font-family: var(--font-mono); color: var(--secondary);"
               >
-                01 // NOVA SESSÃO (FACILITADOR)
+                Organizador
               </span>
               <h2
-                class="text-2xl font-bold uppercase tracking-wide"
+                class="text-xl font-semibold"
                 style="font-family: var(--font-display);"
               >
-                CRIAR SALA COMO HOST
+                Criar sala
               </h2>
               <p
-                class="text-xs sm:text-sm"
+                class="text-sm"
                 style="color: var(--text-secondary);"
               >
-                Configure o sistema de voto e a lista de histórias da sprint.
+                Configure o baralho de voto e a lista de tasks da sprint
               </p>
             </div>
 
@@ -351,14 +347,14 @@ function handleJoinRoom() {
               @submit.prevent="handleCreateRoom"
             >
               <div
-                class="grid grid-cols-1 gap-3.5"
+                class="grid grid-cols-1 gap-4"
                 :class="{ 'sm:grid-cols-2': !isAnonymousRoom }"
               >
                 <BaseInput
                   v-if="!isAnonymousRoom"
                   id="create-host-name"
                   v-model="hostName"
-                  label="Seu Nome (Host)"
+                  label="Seu nome (host)"
                   placeholder="Ex: Vitor Bruno"
                   required
                   :error="createError"
@@ -368,7 +364,7 @@ function handleJoinRoom() {
                 <BaseInput
                   id="create-session-name"
                   v-model="sessionName"
-                  label="Nome da Sprint / Sessão"
+                  label="Nome da sprint ou sessão"
                   placeholder="Ex: Sprint 42: Checkout Pix"
                   required
                   :error="sessionNameError"
@@ -379,7 +375,7 @@ function handleJoinRoom() {
               <!-- Checkbox Sala Anônima -->
               <label
                 for="create-anonymous-room"
-                class="ds-checkbox-row w-full flex items-center gap-3 px-3.5 py-2.5 text-xs cursor-pointer select-none transition-colors"
+                class="ds-checkbox-row w-full flex items-center gap-3 px-3 py-2 text-xs cursor-pointer transition-colors select-none"
               >
                 <input
                   id="create-anonymous-room"
@@ -394,20 +390,20 @@ function handleJoinRoom() {
                 >
                   <svg
                     v-if="isAnonymousRoom"
-                    width="11"
-                    height="11"
+                    width="12"
+                    height="12"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="3.2"
-                    stroke-linecap="square"
-                    stroke-linejoin="miter"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
                   >
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 </span>
                 <span>
-                  Sala anônima (não exibe nomes dos participantes nem pede nome ao entrar)
+                  Sala anônima (oculta nomes dos participantes e não pede nome ao entrar)
                 </span>
               </label>
 
@@ -416,18 +412,18 @@ function handleJoinRoom() {
                 <div class="flex items-center justify-between">
                   <label
                     for="select-room-deck"
-                    class="text-xs font-semibold uppercase tracking-wider"
+                    class="text-xs font-medium"
                     style="color: var(--text-secondary);"
                   >
-                    Sistema de Voto (Baralho da Sala)
+                    Baralho da sala
                   </label>
                   <button
                     type="button"
-                    class="text-[11px] font-semibold uppercase tracking-wider cursor-pointer hover:underline"
-                    style="font-family: var(--font-mono); color: var(--secondary);"
+                    class="text-xs font-medium cursor-pointer hover:underline"
+                    style="color: var(--secondary);"
                     @click="openManageDecksModal"
                   >
-                    Gerenciar Baralhos
+                    Gerenciar baralhos
                   </button>
                 </div>
 
@@ -435,27 +431,27 @@ function handleJoinRoom() {
                   <select
                     id="select-room-deck"
                     v-model="selectedDeckId"
-                    class="ds-select flex-1 min-w-0 px-3.5 py-2.5 text-sm cursor-pointer focus:outline-none"
+                    class="ds-select flex-1 min-w-0 px-3 py-2 text-sm cursor-pointer focus:outline-none"
                   >
                     <optgroup
                       v-if="customDecks.length > 0"
-                      label="Meus Baralhos Salvos"
+                      label="Meus baralhos salvos"
                     >
                       <option
                         v-for="deck in customDecks"
                         :key="deck.id"
                         :value="deck.id"
                       >
-                        ★ {{ deck.name }} ({{ deck.cards.join(', ') }})
+                        {{ deck.name }} ({{ deck.cards.join(', ') }})
                       </option>
                     </optgroup>
-                    <optgroup label="Baralhos Padrão">
+                    <optgroup label="Baralhos padrão">
                       <option
                         v-for="preset in DECK_PRESETS"
                         :key="preset.id"
                         :value="preset.id"
                       >
-                        Sistema de Voto ({{ preset.label }})
+                        {{ preset.label }}
                       </option>
                     </optgroup>
                   </select>
@@ -479,29 +475,35 @@ function handleJoinRoom() {
                   "
                 >
                   <div
-                    class="flex items-center justify-between text-[11px]"
+                    class="flex items-center justify-between text-xs tabular-nums"
                     style="font-family: var(--font-mono); color: var(--text-secondary);"
                   >
                     <span>
-                      CARTAS ATIVAS NO BARALHO ({{ activeSelectedDeck.cards.length }} CARTAS)
+                      {{ activeSelectedDeck.name }}
                     </span>
-                    <span>{{ activeSelectedDeck.name }}</span>
+                    <span style="color: var(--text-muted);">
+                      {{ activeSelectedDeck.cards.length }} cartas
+                    </span>
                   </div>
 
-                  <div class="ds-cards-scroll flex items-center gap-1.5 overflow-x-auto pt-1 pb-2">
+                  <div class="ds-cards-scroll flex items-center gap-2 overflow-x-auto pt-1 pb-2">
                     <button
                       v-for="card in activeSelectedDeck.cards"
                       :key="card"
                       type="button"
-                      class="mini-poker-card shrink-0 cursor-pointer transition-transform"
+                      class="mini-poker-card shrink-0 cursor-pointer transition-[transform,border-color] duration-150"
                       :class="{
                         active: previewHighlightedCard === card,
                       }"
                       @click="previewHighlightedCard = card"
                     >
-                      <span class="c-top">{{ card }}</span>
-                      <span>{{ card }}</span>
-                      <span class="c-bot">{{ card }}</span>
+                      <span class="c-top">
+                        <CardValueGlyph :value="card" :icon-size="8" />
+                      </span>
+                      <CardValueGlyph :value="card" :icon-size="16" />
+                      <span class="c-bot">
+                        <CardValueGlyph :value="card" :icon-size="8" />
+                      </span>
                     </button>
 
                     <!-- Carta virada (Back face preview) -->
@@ -520,20 +522,20 @@ function handleJoinRoom() {
                 <div class="flex items-center justify-between">
                   <label
                     for="create-tasks-list"
-                    class="text-xs font-semibold uppercase tracking-wider"
+                    class="text-xs font-medium"
                     style="color: var(--text-secondary);"
                   >
-                    Lista de Tasks para Votação (1 por linha)<span
+                    Tasks para votação (1 por linha)<span
                       class="ml-1"
                       style="color: var(--danger);"
                     >*</span>
                   </label>
                   <span
-                    class="text-[11px] uppercase"
+                    class="text-xs tabular-nums"
                     style="font-family: var(--font-mono); color: var(--text-muted);"
                   >
                     {{ parsedTasksCount }}
-                    {{ parsedTasksCount === 1 ? 'HISTÓRIA' : 'HISTÓRIAS' }}
+                    {{ parsedTasksCount === 1 ? 'task' : 'tasks' }}
                   </span>
                 </div>
                 <textarea
@@ -541,7 +543,7 @@ function handleJoinRoom() {
                   v-model="initialTasksText"
                   rows="3"
                   placeholder="US-104: Checkout Pix com QR Code dinâmico&#10;US-105: Webhook de confirmação de pagamento"
-                  class="ds-textarea w-full px-3.5 py-2.5 text-xs focus:outline-none resize-none"
+                  class="ds-textarea w-full px-3 py-2 text-xs focus:outline-none resize-none"
                   @input="tasksListError = ''"
                 />
                 <p
@@ -563,7 +565,7 @@ function handleJoinRoom() {
               size="lg"
               full-width
             >
-              Criar Sala Agora
+              Criar sala
             </BaseButton>
           </div>
         </section>
@@ -572,7 +574,7 @@ function handleJoinRoom() {
         <div class="lg:col-span-5 flex flex-col gap-6 justify-between">
           <!-- Card 2: Entrar em uma Sala -->
           <section
-            class="rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 flex-1"
+            class="rounded-xl p-6 flex flex-col justify-between gap-6 flex-1"
             style="
               background-color: var(--surface-card);
               border: 1px solid var(--border-card);
@@ -581,26 +583,26 @@ function handleJoinRoom() {
           >
             <div class="flex flex-col gap-5">
               <div
-                class="pb-4 border-b border-dashed flex flex-col gap-1"
-                style="border-color: var(--border-dashed);"
+                class="pb-4 border-b flex flex-col gap-1"
+                style="border-color: var(--border-card);"
               >
                 <span
-                  class="text-[11px] font-semibold uppercase tracking-widest"
+                  class="text-xs font-medium"
                   style="font-family: var(--font-mono); color: var(--secondary);"
                 >
-                  02 // PARTICIPAR DA MESA
+                  Participante
                 </span>
                 <h2
-                  class="text-2xl font-bold uppercase tracking-wide"
+                  class="text-xl font-semibold"
                   style="font-family: var(--font-display);"
                 >
-                  ENTRAR EM UMA SALA
+                  Entrar em uma sala
                 </h2>
                 <p
-                  class="text-xs sm:text-sm"
+                  class="text-sm"
                   style="color: var(--text-secondary);"
                 >
-                  Informe o código compartilhado pelo Facilitador.
+                  Informe o código compartilhado pelo organizador
                 </p>
               </div>
 
@@ -612,7 +614,7 @@ function handleJoinRoom() {
                 <BaseInput
                   id="join-room-code"
                   v-model="roomCodeInput"
-                  label="Código da Sala (6 caracteres)"
+                  label="Código da sala (6 caracteres)"
                   placeholder="A7K9X2"
                   :maxlength="12"
                   mono
@@ -622,14 +624,14 @@ function handleJoinRoom() {
                 <BaseInput
                   id="join-player-name-lobby"
                   v-model="joinName"
-                  label="Seu Nome na Mesa (opcional em salas anônimas)"
+                  label="Seu nome na mesa (opcional em salas anônimas)"
                   placeholder="Ex: Gustavo Villa"
                 />
 
                 <!-- Toggle Espectador -->
                 <button
                   type="button"
-                  class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs cursor-pointer transition-colors"
+                  class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs cursor-pointer transition-colors"
                   style="
                     background-color: var(--surface-subtle);
                     border: 1px solid var(--border-card);
@@ -664,14 +666,14 @@ function handleJoinRoom() {
                 size="lg"
                 full-width
               >
-                Entrar na Sala
+                Entrar na sala
               </BaseButton>
             </div>
           </section>
 
           <!-- Card 3: Sessoes Recentes no Navegador (Host) -->
           <section
-            class="rounded-2xl p-5 sm:p-6 flex flex-col gap-3"
+            class="rounded-xl p-6 flex flex-col gap-3"
             style="
               background-color: var(--surface-card);
               border: 1px solid var(--border-card);
@@ -680,17 +682,17 @@ function handleJoinRoom() {
           >
             <div class="flex items-center justify-between">
               <span
-                class="text-[11px] font-semibold uppercase tracking-widest"
-                style="font-family: var(--font-mono); color: var(--secondary);"
+                class="text-sm font-medium"
+                style="color: var(--text-primary);"
               >
-                03 // SESSÕES RECENTES NO NAVEGADOR (HOST)
+                Sessões recentes
               </span>
               <span
-                class="text-[11px]"
-                style="font-family: var(--font-mono); color: var(--text-secondary);"
+                class="text-xs tabular-nums"
+                style="font-family: var(--font-mono); color: var(--text-muted);"
               >
                 {{ savedHostRooms.length }}
-                {{ savedHostRooms.length === 1 ? 'sala salva' : 'salas salvas' }}
+                {{ savedHostRooms.length === 1 ? 'sala' : 'salas' }}
               </span>
             </div>
 
@@ -703,14 +705,14 @@ function handleJoinRoom() {
                 color: var(--text-secondary);
               "
             >
-              Nenhuma sala de Host salva neste navegador. Quando você criar uma sala, ela ficará disponível aqui para retomada rápida.
+              Nenhuma sala de host salva neste navegador. Quando você criar uma sala, ela ficará disponível aqui para retomada rápida.
             </div>
 
-            <div v-else class="flex flex-col gap-2.5 max-h-44 overflow-y-auto">
+            <div v-else class="flex flex-col gap-2 max-h-44 overflow-y-auto">
               <div
                 v-for="room in savedHostRooms"
                 :key="room.roomId"
-                class="flex items-center justify-between gap-3 rounded-lg px-3.5 py-2.5"
+                class="flex items-center justify-between gap-3 rounded-lg px-3 py-2"
                 style="
                   background-color: var(--surface-subtle);
                   border: 1px solid var(--border-card);
@@ -719,32 +721,27 @@ function handleJoinRoom() {
                 <div class="flex flex-col min-w-0 gap-0.5">
                   <div class="flex items-center gap-2">
                     <span
-                      class="px-1.5 py-0.5 rounded text-xs font-bold"
-                      style="
-                        font-family: var(--font-mono);
-                        background-color: var(--secondary-soft);
-                        border: 1px solid var(--secondary);
-                        color: var(--text-primary);
-                      "
+                      class="text-xs font-semibold tabular-nums"
+                      style="font-family: var(--font-mono); color: var(--secondary);"
                     >
                       #{{ room.roomId }}
                     </span>
                     <span
-                      class="text-[11px]"
-                      style="font-family: var(--font-mono); color: var(--text-secondary);"
+                      class="text-xs tabular-nums"
+                      style="font-family: var(--font-mono); color: var(--text-muted);"
                     >
-                      • {{ room.tasks?.length || 0 }} tasks
+                      {{ room.tasks?.length || 0 }} tasks
                     </span>
                   </div>
                   <span
                     class="text-xs truncate"
                     style="color: var(--text-secondary);"
                   >
-                    {{ room.storyTitle }}
+                    {{ room.sessionName || room.storyTitle }}
                   </span>
                 </div>
 
-                <div class="flex items-center gap-1.5 shrink-0">
+                <div class="flex items-center gap-2 shrink-0">
                   <BaseButton
                     size="sm"
                     variant="outline"
@@ -755,7 +752,8 @@ function handleJoinRoom() {
                   <button
                     type="button"
                     title="Remover sala salva"
-                    class="px-2 py-1 rounded text-xs cursor-pointer transition-colors hover:text-rose-400"
+                    aria-label="Remover sala salva"
+                    class="w-7 h-7 inline-flex items-center justify-center rounded-md text-xs cursor-pointer transition-colors hover:text-rose-400"
                     style="
                       background-color: var(--surface-card);
                       border: 1px solid var(--border-card);
@@ -763,7 +761,10 @@ function handleJoinRoom() {
                     "
                     @click="handleDeleteSavedRoom(room.roomId)"
                   >
-                    ✕
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
                   </button>
                 </div>
               </div>
@@ -808,7 +809,7 @@ function handleJoinRoom() {
 .ds-checkbox-row {
   background-color: var(--surface-subtle);
   border: 1px solid var(--border-card);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--text-secondary);
 }
 
@@ -819,14 +820,14 @@ function handleJoinRoom() {
 .ds-checkbox-box {
   width: 16px;
   height: 16px;
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
   background-color: var(--surface-input);
-  border: 1.5px solid var(--border-card);
+  border: 1px solid var(--border-card);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .ds-checkbox-box.checked {
@@ -836,44 +837,46 @@ function handleJoinRoom() {
 }
 
 .mini-poker-card {
-  width: 42px;
-  height: 56px;
+  width: 44px;
+  height: 60px;
   background-color: var(--card-bg);
   border: 1px solid var(--border-card);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
 .mini-poker-card .c-top {
   position: absolute;
-  top: 3px;
+  top: 4px;
   left: 4px;
   font-family: var(--font-mono);
   font-size: 8px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-muted);
 }
 
 .mini-poker-card .c-bot {
   position: absolute;
-  bottom: 3px;
+  bottom: 4px;
   right: 4px;
   font-family: var(--font-mono);
   font-size: 8px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-muted);
 }
 
 .mini-poker-card.active {
-  border: 2px solid var(--card-active-border);
-  box-shadow: 0 0 0 2px var(--secondary-soft);
+  border: 1.5px solid var(--card-active-border);
   transform: translateY(-2px);
 }
 

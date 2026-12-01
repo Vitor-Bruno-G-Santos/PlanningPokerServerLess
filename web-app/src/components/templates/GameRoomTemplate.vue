@@ -31,7 +31,7 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  background-color: var(--bg-main);
+  background-color: transparent;
   color: var(--text-primary);
   position: relative;
   overflow: hidden;
@@ -53,7 +53,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: 12px var(--space-L) 78px;
+  padding: 16px var(--space-L) 80px;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
@@ -77,11 +77,11 @@
 
 .stage-center {
   width: 100%;
-  max-width: 920px;
+  max-width: 960px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   margin: auto 0;
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { DEFAULT_DECK, type VoteValue } from '@shared/types';
+import CardValueGlyph from '@/components/atoms/CardValueGlyph.vue';
 
 interface Props {
   selectedVote: VoteValue | null;
@@ -116,9 +117,13 @@ onUnmounted(() => {
           :disabled="disabled"
           @click="handleCardClick(card, $event)"
         >
-          <span class="mini-corner tl">{{ card }}</span>
-          <span>{{ card }}</span>
-          <span class="mini-corner br">{{ card }}</span>
+          <span class="mini-corner tl">
+            <CardValueGlyph :value="card" :icon-size="10" />
+          </span>
+          <CardValueGlyph :value="card" :icon-size="24" />
+          <span class="mini-corner br">
+            <CardValueGlyph :value="card" :icon-size="10" />
+          </span>
         </button>
       </div>
     </div>
@@ -167,10 +172,10 @@ onUnmounted(() => {
 }
 
 .hand-poker-card {
-  width: 78px;
-  height: 114px;
+  width: 76px;
+  height: 112px;
   background: var(--surface-card);
-  border: 2px solid var(--border-card);
+  border: 1.5px solid var(--border-card);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-hand);
   display: flex;
@@ -179,18 +184,19 @@ onUnmounted(() => {
   justify-content: center;
   position: relative;
   font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 700;
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   cursor: pointer;
   margin: 0 -6px;
   flex-shrink: 0;
   transform-origin: bottom center;
   transform: rotate(var(--rot, 0deg)) translateY(var(--lift, 0px));
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.18s ease,
-    background-color 0.18s ease,
-    box-shadow 0.22s ease;
+  transition: transform 0.2s var(--ease-out),
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    color 0.16s ease;
   user-select: none;
 }
 
@@ -198,18 +204,19 @@ onUnmounted(() => {
   position: absolute;
   font-family: var(--font-mono);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 500;
+  line-height: 1;
   color: var(--text-muted);
 }
 
 .hand-poker-card .mini-corner.tl {
   top: 6px;
-  left: 7px;
+  left: 6px;
 }
 
 .hand-poker-card .mini-corner.br {
   bottom: 6px;
-  right: 7px;
+  right: 6px;
   transform: rotate(180deg);
 }
 
@@ -222,17 +229,17 @@ onUnmounted(() => {
 @media (hover: hover) and (pointer: fine) and (min-width: 901px) {
   .hand-dock:hover .hand-cards-row,
   .hand-dock:focus-within .hand-cards-row {
-    transform: translateY(-10px);
+    transform: translateY(-8px);
   }
 
   .hand-dock:hover .hand-poker-card,
   .hand-dock:focus-within .hand-poker-card {
-    margin: 0 3px;
+    margin: 0 4px;
     transform: rotate(0deg) translateY(0);
   }
 
   .hand-poker-card:not(.is-disabled):hover {
-    transform: translateY(-18px) scale(1.05) !important;
+    transform: translateY(-12px);
     border-color: var(--secondary);
     z-index: 10;
   }
@@ -242,9 +249,16 @@ onUnmounted(() => {
   background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
   border-color: var(--card-active-border);
-  transform: translateY(-24px) scale(1.06) !important;
+  transform: translateY(-16px);
   z-index: 12;
-  box-shadow: 0 12px 24px rgba(27, 42, 74, 0.25);
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) {
+  .hand-dock:hover .hand-poker-card.selected,
+  .hand-dock:focus-within .hand-poker-card.selected,
+  .hand-poker-card.selected:hover {
+    transform: translateY(-16px);
+  }
 }
 
 .hand-poker-card.selected .mini-corner {

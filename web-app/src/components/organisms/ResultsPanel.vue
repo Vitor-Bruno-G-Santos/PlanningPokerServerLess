@@ -1,15 +1,55 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue';
 import type { PokerStats } from '@/composables/usePokerStats';
+import CardValueGlyph from '@/components/atoms/CardValueGlyph.vue';
 
 interface Props {
   stats: PokerStats;
   revealed: boolean;
   isAnonymous?: boolean;
+  isHost?: boolean;
+  finalEstimate?: string | null;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   isAnonymous: false,
+  isHost: false,
+  finalEstimate: null,
 });
+
+const emit = defineEmits<{
+  updateEstimate: [estimate: string];
+}>();
+
+const isEditingEstimate = ref(false);
+const estimateDraft = ref('');
+
+watch(
+  () => props.revealed,
+  (val) => {
+    if (!val) {
+      isEditingEstimate.value = false;
+    }
+  }
+);
+
+function startEditEstimate() {
+  if (!props.isHost) return;
+  estimateDraft.value =
+    props.finalEstimate ||
+    (props.stats.hasNumericVotes
+      ? props.stats.roundedAverage
+      : props.stats.modeVote ?? '');
+  isEditingEstimate.value = true;
+}
+
+function saveEstimate() {
+  const clean = estimateDraft.value.trim();
+  if (clean) {
+    emit('updateEstimate', clean);
+  }
+  isEditingEstimate.value = false;
+}
 </script>
 
 <template>
@@ -19,12 +59,20 @@ withDefaults(defineProps<Props>(), {
   >
     <div class="results-header">
       <div class="results-title-group">
-        <span class="results-tag">RESULTADO DA ESTIMATIVA</span>
-        <h2 class="results-heading">DISTRIBUIÇÃO DE VOTOS &amp; MÉDIA</h2>
+        <span class="results-tag">Resultado da estimativa</span>
+        <h2 class="results-heading">Distribuição de votos</h2>
       </div>
-      <span class="vote-counter-badge all-voted">
-        {{ stats.totalVoted }} VOTOS COMPUTADOS
-      </span>
+      <div class="results-badges">
+        <span
+          v-if="stats.isConsensus"
+          class="consensus-badge"
+        >
+          Consenso ({{ stats.consensusValue }})
+        </span>
+        <span class="vote-counter-badge">
+          {{ stats.totalVoted }} {{ stats.totalVoted === 1 ? 'voto computado' : 'votos computados' }}
+        </span>
+      </div>
     </div>
 
     <div class="results-grid">
@@ -40,14 +88,14 @@ withDefaults(defineProps<Props>(), {
         >
           <div class="column-count">
             {{ item.count }} {{ item.count === 1 ? 'voto' : 'votos' }}
-            <span class="column-percent">({{ item.percentage }}%)</span>
+            <span class="column-percent">{{ item.percentage }}%</span>
           </div>
 
           <div class="column-track">
             <div
               class="column-fill"
               :class="{ majority: item.isMajority }"
-              :style="{ height: `${Math.max(item.percentage, 8)}%` }"
+              :style="{ transform: `scaleY(${Math.max(item.percentage, 8) / 100})` }"
             />
           </div>
 
@@ -56,7 +104,7 @@ withDefaults(defineProps<Props>(), {
             :class="{ majority: item.isMajority }"
             :title="isAnonymous ? undefined : `Votado por: ${item.voters.join(', ')}`"
           >
-            {{ item.value }}
+            <CardValueGlyph :value="item.value" :icon-size="14" />
           </div>
         </div>
       </div>
@@ -65,24 +113,86 @@ withDefaults(defineProps<Props>(), {
         v-else
         class="empty-chart-box"
       >
-        Nenhum voto registrado nesta rodada.
+        Nenhum voto registrado nesta rodada
       </div>
 
-      <!-- Média da Task (Valor grande arredondado + Valor menor exato entre parênteses embaixo; sem mediana, sem min/max) -->
+      <!-- Resumo da Task (Média ou Moda) -->
       <div class="average-box">
-        <span class="average-label">MÉDIA DA TASK</span>
+        <span class="average-label">
+          {{ stats.hasNumericVotes ? 'Média da task' : 'Voto mais frequente' }}
+        </span>
+
         <div class="average-value-group">
-          <span class="average-value-rounded">
-            {{ stats.roundedAverage }}
-          </span>
-          <span
-            v-if="stats.exactAverage !== '—'"
-            class="average-value-exact"
-          >
-            ({{ stats.exactAverage }})
-          </span>
+          <template v-if="stats.hasNumericVotes">
+            <span class="average-value-rounded">
+              {{ stats.roundedAverage }}
+            </span>
+            <span
+              v-if="stats.exactAverage"
+              class="average-value-exact"
+            >
+              ({{ stats.exactAverage }})
+            </span>
+          </template>
+          <template v-else>
+            <span class="average-value-rounded">
+              <CardValueGlyph
+                v-if="stats.modeVote"
+                :value="stats.modeVote"
+                :icon-size="34"
+              />
+              <template v-else>—</template>
+            </span>
+          </template>
         </div>
-        <span class="average-sub">Pontos de História</span>
+
+        <span
+          v-if="stats.hasNumericVotes && stats.median !== null && stats.minVote !== stats.maxVote"
+          class="average-meta"
+        >
+          Mediana {{ stats.median }} · {{ stats.minVote }}–{{ stats.maxVote }}
+        </span>
+        <span
+          v-else
+          class="average-sub"
+        >
+          {{ stats.hasNumericVotes ? 'Pontos da task' : 'Estimativa sugerida' }}
+        </span>
+
+        <!-- Ajuste manual da estimativa final (Host) -->
+        <div
+          v-if="isHost"
+          class="estimate-override"
+        >
+          <form
+            v-if="isEditingEstimate"
+            class="estimate-edit-row"
+            @submit.prevent="saveEstimate"
+          >
+            <input
+              v-model="estimateDraft"
+              type="text"
+              maxlength="24"
+              class="estimate-input"
+              placeholder="Ex: 5 ou M"
+              @keydown.esc="isEditingEstimate = false"
+            />
+            <button
+              type="submit"
+              class="estimate-save-btn"
+            >
+              OK
+            </button>
+          </form>
+          <button
+            v-else
+            type="button"
+            class="estimate-trigger-btn"
+            @click="startEditEstimate"
+          >
+            {{ finalEstimate ? `Final: ${finalEstimate} · Editar` : 'Definir estimativa final' }}
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -91,23 +201,23 @@ withDefaults(defineProps<Props>(), {
 <style scoped>
 .results-card {
   width: 100%;
-  max-width: 880px;
+  max-width: 960px;
   background: var(--surface-card);
-  border: 1px solid var(--border-card);
+  border: 1.5px solid var(--border-card);
   border-radius: var(--radius-lg);
-  padding: 12px 20px;
+  padding: 16px 24px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  animation: slideDownFade 0.25s ease;
+  gap: 16px;
+  animation: slideDownFade 0.22s var(--ease-out);
   flex-shrink: 0;
 }
 
 @keyframes slideDownFade {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
@@ -119,8 +229,8 @@ withDefaults(defineProps<Props>(), {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px dashed var(--border-dashed);
-  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-card);
+  padding-bottom: 12px;
   gap: 12px;
   flex-wrap: wrap;
 }
@@ -133,26 +243,24 @@ withDefaults(defineProps<Props>(), {
 
 .results-tag {
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .results-heading {
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
-  text-transform: uppercase;
   color: var(--text-primary);
 }
 
 .vote-counter-badge {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 2px 8px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 10px;
   border-radius: var(--radius-sm);
   background: var(--success-soft);
   border: 1px solid var(--success);
@@ -161,8 +269,8 @@ withDefaults(defineProps<Props>(), {
 
 .results-grid {
   display: grid;
-  grid-template-columns: 1fr 220px;
-  gap: var(--space-L);
+  grid-template-columns: 1fr 240px;
+  gap: var(--space-M);
   align-items: stretch;
 }
 
@@ -170,9 +278,9 @@ withDefaults(defineProps<Props>(), {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 20px;
-  min-height: 118px;
-  padding: 10px 16px 8px;
+  gap: 24px;
+  min-height: 148px;
+  padding: 16px 20px;
   background: var(--surface-subtle);
   border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
@@ -183,65 +291,70 @@ withDefaults(defineProps<Props>(), {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 118px;
-  padding: 10px;
+  min-height: 148px;
+  padding: 12px;
   background: var(--surface-subtle);
   border: 1px dashed var(--border-dashed);
   border-radius: var(--radius-md);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .column-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  min-width: 48px;
+  gap: 8px;
+  min-width: 56px;
 }
 
 .column-count {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .column-percent {
   display: block;
-  font-size: 9px;
-  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 .column-track {
-  width: 34px;
-  height: 54px;
+  width: 40px;
+  height: 72px;
   background: var(--surface-card);
-  border: 1px solid var(--border-card);
+  border: 1.5px solid var(--border-card);
   border-radius: var(--radius-sm);
   display: flex;
   align-items: flex-end;
-  padding: 2px;
+  padding: 3px;
   overflow: hidden;
 }
 
 .column-fill {
   width: 100%;
+  height: 100%;
   border-radius: 2px;
   background: var(--secondary);
-  transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0.65;
+  transform-origin: bottom;
+  transition: transform 0.35s var(--ease-out);
 }
 
 .column-fill.majority {
   background: var(--btn-primary-bg);
+  opacity: 1;
 }
 
 .column-card-chip {
-  width: 34px;
-  height: 36px;
+  width: 40px;
+  height: 44px;
   border-radius: var(--radius-sm);
   background: var(--surface-card);
   border: 1.5px solid var(--border-card);
@@ -249,67 +362,149 @@ withDefaults(defineProps<Props>(), {
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
-  box-shadow: 0 2px 4px rgba(27, 42, 74, 0.06);
 }
 
 .column-card-chip.majority {
-  border-color: var(--card-active-border);
+  border: 2px solid var(--card-active-border);
   background: var(--secondary-soft);
 }
 
 .average-box {
   background: var(--surface-subtle);
-  border: 1.5px dashed var(--border-dashed);
+  border: 1.5px solid var(--border-card);
   border-radius: var(--radius-md);
-  padding: 12px 14px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .average-label {
   font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 .average-value-group {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  margin: 1px 0;
+  gap: 4px;
+  margin: 4px 0;
 }
 
 .average-value-rounded {
   font-family: var(--font-display);
-  font-size: 36px;
+  font-size: 48px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   line-height: 1;
 }
 
 .average-value-exact {
   font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
   line-height: 1.2;
 }
 
 .average-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.average-meta {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--text-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.results-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.consensus-badge {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--secondary-soft);
+  border: 1px solid var(--secondary);
+  color: var(--text-primary);
+}
+
+.estimate-override {
+  width: 100%;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-card);
+  display: flex;
+  justify-content: center;
+}
+
+.estimate-trigger-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.estimate-trigger-btn:hover {
+  text-decoration: underline;
+}
+
+.estimate-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.estimate-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-input);
+  border: 1px solid var(--secondary);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.estimate-save-btn {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-bg);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 @media (max-width: 900px) {
